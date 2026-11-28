@@ -1,4 +1,6 @@
 import { sampleSlideFields } from './samples';
+import { createCarousel } from './runtime';
+import type { MotionProfile } from './motion-types';
 
 export type Layout =
   | 'standard' | 'hero' | 'multi' | 'centered' | 'coverflow' | 'stack' | 'vertical' | 'marquee'
@@ -54,6 +56,8 @@ export type Project = {
   autoplay: boolean; loop: boolean; seamlessLoop: boolean; slides: Slide[]; active: number;
   motionOut: '' | Motion; angle: number; bezier: [number, number, number, number];
   fx: Fx; spatial: Spatial; nav: Nav; look: Look; layers: Layers; responsive: Responsive;
+  /** Motion Engine profile. Absent = the original (legacy) motion settings drive the carousel, exactly as before. */
+  mo?: MotionProfile;
 };
 
 export const LAYOUTS: Layout[] = ['standard', 'hero', 'multi', 'centered', 'coverflow', 'stack', 'vertical', 'marquee', 'spotlight', 'accordion', 'fan', 'wheel', 'deck', 'spatial'];
@@ -95,6 +99,14 @@ export const initialProject = (): Project => ({
   nav: defaultNav(), look: { ...defaultLook(), radius: 12, shadow: 50, overlay: 70 }, layers: defaultLayers(), responsive: defaultResponsive(),
 });
 
+/** The pure motion kit (defaults, normalisation, legacy migration). It lives inside the runtime so exports and the editor share one implementation. */
+let kitCache: any;
+export const motionKit = (): any => (kitCache ||= createCarousel(null as unknown as HTMLElement, null, { __kit: true }));
+/** Sanitises any value into a complete in-range profile, or undefined (= legacy engine). */
+export const normalizeMo = (raw: unknown): MotionProfile | undefined => motionKit().normalize(raw) ?? undefined;
+/** Equivalent Motion Engine profile for a project's current legacy settings (used by "Enable motion engine"). */
+export const profileFromLegacy = (p: Project): MotionProfile => motionKit().fromLegacy(p);
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, def: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
@@ -125,6 +137,7 @@ export function normalizeProject(raw: unknown): Project {
   const layout = pick(raw.layout, LAYOUTS, d.layout);
   const bz = Array.isArray(raw.bezier) && raw.bezier.length === 4 && raw.bezier.every((v) => typeof v === 'number' && Number.isFinite(v)) ? (raw.bezier as number[]) : d.bezier;
   const dragOn = bool(nv.drag, dnv.drag);
+  const mo = normalizeMo(raw.mo);
   return {
     version: 1,
     name: str(raw.name, d.name),
@@ -196,6 +209,7 @@ export function normalizeProject(raw: unknown): Project {
         intensity: num(rm.intensity, 100, 0, 200), arrows: bool(rm.arrows, true),
       },
     },
+    ...(mo ? { mo } : {}),
   };
 }
 

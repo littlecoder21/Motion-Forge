@@ -2,9 +2,12 @@ import {
   defaultFx, defaultLayers, defaultLook, defaultNav, defaultSpatial, freshSlide, normalizeProject,
   type Fx, type Layers, type Layout, type Look, type Motion, type Nav, type Project, type Spatial,
 } from './model';
+import type { MotionProfile } from './motion-types';
 
 export type PresetPatch = Partial<Pick<Project, 'layout' | 'motion' | 'motionOut' | 'easing' | 'duration' | 'gap' | 'visible' | 'angle' | 'loop' | 'seamlessLoop'>> & {
   fx?: Partial<Fx>; spatial?: Partial<Spatial>; nav?: Partial<Nav>; look?: Partial<Look>; layers?: Partial<Layers>;
+  /** Motion Engine profile. Classic presets leave it out, which switches the project back to classic motion so the preset looks as designed. */
+  mo?: MotionProfile;
 };
 export type Preset = {
   name: string; category: string; layout: Layout; motion: Motion; easing: string; duration: number; visible: number; gap: number; note: string; tone: string;
@@ -194,6 +197,7 @@ export function applyPresetTo(project: Project, preset: Preset): Project {
     angle: patch.angle ?? (layout === 'vertical' ? 90 : 0),
     fx: { ...defaultFx(), ...patch.fx }, spatial: { ...defaultSpatial(), ...patch.spatial }, nav: { ...project.nav, ...patch.nav },
     look: { ...project.look, ...LOOK_STYLE_RESET(), ...patch.look }, layers: { ...defaultLayers(), ...patch.layers },
+    mo: patch.mo,
   };
   return normalizeProject(next);
 }
@@ -201,7 +205,7 @@ export function applyPresetTo(project: Project, preset: Preset): Project {
 /** Saves the look and motion (not your input preferences) so "My presets" travel between projects. */
 export const presetFromProject = (project: Project): NonNullable<Preset['patch']> => ({
   layout: project.layout, motion: project.motion, motionOut: project.motionOut, easing: project.easing, duration: project.duration, gap: project.gap, visible: project.visible,
-  angle: project.angle, loop: project.loop, seamlessLoop: project.seamlessLoop, fx: project.fx, spatial: project.spatial, look: project.look, layers: project.layers,
+  angle: project.angle, loop: project.loop, seamlessLoop: project.seamlessLoop, fx: project.fx, spatial: project.spatial, look: project.look, layers: project.layers, mo: project.mo,
   nav: { arrows: project.nav.arrows, pagination: project.nav.pagination, progress: project.nav.progress, thumbs: project.nav.thumbs, position: project.nav.position },
 });
 

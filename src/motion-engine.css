@@ -1,0 +1,16 @@
+/* Motion Engine preset picker. Uses the editor's existing colour tokens when present, with neutral fallbacks. */
+.mo-presets { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.mo-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.mo-cats::-webkit-scrollbar { display: none; }
+.mo-cats button { flex: none; border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); background: transparent; color: inherit; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 11px; opacity: 0.72; cursor: pointer; }
+.mo-cats button.on { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); border-color: currentColor; }
+.mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mo-card { display: flex; flex-direction: column; gap: 4px; text-align: left; border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; border-radius: 10px; padding: 10px 11px; font: inherit; cursor: pointer; min-height: 44px; transition: border-color 0.15s, background 0.15s; }
+.mo-card:hover { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.mo-card.on { border-color: var(--accent, currentColor); background: color-mix(in srgb, currentColor 12%, transparent); }
+.mo-card strong { font-size: 12.5px; font-weight: 600; }
+.mo-card span { font-size: 11px; line-height: 1.35; opacity: 0.7; }
+.mo-card em { font-style: normal; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.45; margin-top: auto; }
+.mo-presets.touch .mo-card { padding: 12px; }
+.mo-hint { margin: 0; font-size: 11px; line-height: 1.45; opacity: 0.62; }
+@media (prefers-reduced-motion: reduce) { .mo-card, .mo-cats button { transition: none; } }

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Type } from 'lucide-react';
-import { CATEGORIES } from '@/lib/schema';
+import { CATEGORIES, subVisible } from '@/lib/schema-motion';
 import { CarouselThemes } from './CarouselThemes';
 import { ControlList } from './controls';
+import { MotionPresets } from './MotionPresets';
 import { SlideEditor } from './SlideEditor';
 import type { EditorApi } from './editor-types';
 
@@ -21,10 +22,11 @@ export function Inspector({ api }: { api: EditorApi }) {
     </div>
     <div className="inspector-content" role="tabpanel">
       {tab === 'design' && <SlideEditor api={api.slides} />}
-      {current && current.subs.filter((s) => s.custom !== 'slides').map((s) => {
+      {current && current.subs.filter((s) => s.custom !== 'slides' && subVisible(s, api.project)).map((s) => {
         const key = `${current.id}.${s.id}`, isClosed = !!closed[key];
         return <section className="inspector-section collapsible" key={key}>
           <button type="button" className="collapse-head" aria-expanded={!isClosed} onClick={() => setClosed((c) => ({ ...c, [key]: !c[key] }))}><span>{s.label.toUpperCase()}</span>{s.summary ? <em>{s.summary(api.project)}</em> : null}{isClosed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
+          {!isClosed && s.custom === 'motion' && <MotionPresets api={api} />}
           {!isClosed && s.custom === 'themes' && <CarouselThemes project={api.project} onApply={(next) => api.apply(() => next)} />}
           {!isClosed && s.controls && <ControlList controls={s.controls} project={api.project} onChange={api.set} onApply={api.apply} />}
         </section>;
