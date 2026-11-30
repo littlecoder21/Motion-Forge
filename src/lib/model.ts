@@ -21,6 +21,10 @@ export type CardTransform = {
   x: number; y: number; z: number; rx: number; ry: number; rz: number; sx: number; sy: number; scale: number;
   w: number; h: number; opacity: number;
 };
+export type CardInteractionStyle = {
+  enabled: boolean; x: number; y: number; z: number; rx: number; ry: number; rz: number;
+  scale: number; opacity: number; blur: number; brightness: number;
+};
 export type Slide = {
   id: string; name: string; eyebrow: string; title: string; body: string; cta: string; image: string; color: string; accent: string; focal: string;
   href?: string; align?: string; valign?: string;
@@ -46,9 +50,10 @@ export type Spatial = {
   customPath: Array<{ x: number; y: number; z: number }>;
   pathClosed: boolean; pathSmooth: boolean; pathReverse: boolean;
   gridRows: number; gridCols: number; horizontalGap: number; verticalGap: number; depthGap: number;
-  active: { scale: number; z: number; opacity: number; blur: number };
+  active: { scale: number; z: number; opacity: number; blur: number; x: number; y: number; rx: number; ry: number; rz: number; brightness: number };
   neighbor: { scale: number; z: number; opacity: number; blur: number };
   distant: { scale: number; z: number; opacity: number; blur: number };
+  hover: CardInteractionStyle; focus: CardInteractionStyle; press: CardInteractionStyle; interactionDuration: number;
 };
 export type Nav = {
   arrows: boolean; pagination: 'dots' | 'fraction' | 'none'; progress: boolean; thumbs: boolean; position: 'bottom' | 'center' | 'sides';
@@ -97,9 +102,13 @@ export const defaultSpatial = (): Spatial => ({
   ],
   pathClosed: false, pathSmooth: true, pathReverse: false,
   gridRows: 2, gridCols: 5, horizontalGap: 8, verticalGap: 12, depthGap: 8,
-  active: { scale: 100, z: 0, opacity: 100, blur: 0 },
+  active: { scale: 100, z: 0, opacity: 100, blur: 0, x: 0, y: 0, rx: 0, ry: 0, rz: 0, brightness: 100 },
   neighbor: { scale: 100, z: 0, opacity: 100, blur: 0 },
   distant: { scale: 100, z: 0, opacity: 100, blur: 0 },
+  hover: { enabled: false, x: 0, y: 0, z: 24, rx: 0, ry: 0, rz: 0, scale: 108, opacity: 100, blur: 0, brightness: 112 },
+  focus: { enabled: false, x: 0, y: 0, z: 32, rx: 0, ry: 0, rz: 0, scale: 110, opacity: 100, blur: 0, brightness: 115 },
+  press: { enabled: false, x: 0, y: 0, z: -12, rx: 0, ry: 0, rz: 0, scale: 96, opacity: 100, blur: 0, brightness: 96 },
+  interactionDuration: 220,
 });
 export const defaultNav = (): Nav => ({ arrows: true, pagination: 'dots', progress: false, thumbs: false, position: 'bottom', arrowStyle: 'round', paginationStyle: 'bar', keyboard: true, drag: true, touch: true, wheel: true, wheelMode: 'swipe', invert: false, sensitivity: 100, pauseOnHover: true });
 export const defaultLook = (): Look => ({
@@ -137,6 +146,20 @@ const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
 const pick = <T extends string>(v: unknown, list: readonly T[], def: T): T => (list.includes(v as T) ? (v as T) : def);
 const str = (v: unknown, def: string) => (typeof v === 'string' ? v : def);
 const cssBackground = (v: unknown, def: string) => typeof v === 'string' && v.length <= 256 && (/^#[0-9a-f]{3,8}$/i.test(v) || /^(?:linear|radial)-gradient\([#(),\s.%a-z0-9-]+\)$/i.test(v)) ? v : def;
+const normalizeCardInteraction = (raw: unknown, fallback: CardInteractionStyle): CardInteractionStyle => {
+  const value = isObj(raw) ? raw : {};
+  return {
+    enabled: bool(value.enabled, fallback.enabled),
+    x: num(value.x, fallback.x, -500, 500), y: num(value.y, fallback.y, -500, 500), z: num(value.z, fallback.z, -1200, 1200),
+    rx: num(value.rx, fallback.rx, -180, 180), ry: num(value.ry, fallback.ry, -180, 180), rz: num(value.rz, fallback.rz, -180, 180),
+    scale: num(value.scale, fallback.scale, 70, 170), opacity: num(value.opacity, fallback.opacity, 0, 100),
+    blur: num(value.blur, fallback.blur, 0, 12), brightness: num(value.brightness, fallback.brightness, 0, 200),
+  };
+};
+const spatialOverrideBounds: Record<keyof CardTransform, [number, number]> = {
+  x: [-500, 500], y: [-500, 500], z: [-1200, 1200], rx: [-180, 180], ry: [-180, 180], rz: [-180, 180],
+  sx: [0.1, 3], sy: [0.1, 3], scale: [0.1, 3], w: [6, 70], h: [10, 90], opacity: [0, 100],
+};
 
 function normalizeSlide(raw: unknown, index: number): Slide {
   const base = freshSlide(index);
@@ -148,9 +171,13 @@ function normalizeSlide(raw: unknown, index: number): Slide {
   out.valign = pick(r.valign, ['', 'top', 'center', 'end'] as const, '');
   if (isObj(r.spatialOverride)) {
     const o = r.spatialOverride;
-    const keys = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'sx', 'sy', 'scale', 'w', 'h', 'opacity'] as const;
+    const keys = Object.keys(spatialOverrideBounds) as (keyof CardTransform)[];
     out.spatialOverride = {};
-    for (const key of keys) if (typeof o[key] === 'number' && Number.isFinite(o[key])) out.spatialOverride[key] = o[key];
+    for (const key of keys) {
+      if (typeof o[key] !== 'number' || !Number.isFinite(o[key])) continue;
+      const [min, max] = spatialOverrideBounds[key];
+      out.spatialOverride[key] = Math.max(min, Math.min(max, o[key]));
+    }
   }
   return out;
 }
@@ -216,6 +243,9 @@ export function normalizeProject(raw: unknown): Project {
         scale: num(sp.active.scale, dsp.active.scale, 70, 170),
         z: num(sp.active.z, dsp.active.z, -200, 300), opacity: num(sp.active.opacity, dsp.active.opacity, 0, 100),
         blur: num(sp.active.blur, dsp.active.blur, 0, 12),
+        x: num(sp.active.x, dsp.active.x, -500, 500), y: num(sp.active.y, dsp.active.y, -500, 500),
+        rx: num(sp.active.rx, dsp.active.rx, -180, 180), ry: num(sp.active.ry, dsp.active.ry, -180, 180),
+        rz: num(sp.active.rz, dsp.active.rz, -180, 180), brightness: num(sp.active.brightness, dsp.active.brightness, 0, 200),
       } : dsp.active,
       neighbor: isObj(sp.neighbor) ? {
         scale: num(sp.neighbor.scale, dsp.neighbor.scale, 70, 170),
@@ -227,6 +257,10 @@ export function normalizeProject(raw: unknown): Project {
         z: num(sp.distant.z, dsp.distant.z, -200, 300), opacity: num(sp.distant.opacity, dsp.distant.opacity, 0, 100),
         blur: num(sp.distant.blur, dsp.distant.blur, 0, 12),
       } : dsp.distant,
+      hover: normalizeCardInteraction(sp.hover, dsp.hover),
+      focus: normalizeCardInteraction(sp.focus, dsp.focus),
+      press: normalizeCardInteraction(sp.press, dsp.press),
+      interactionDuration: num(sp.interactionDuration, dsp.interactionDuration, 0, 1500),
     },
     nav: {
       arrows: bool(nv.arrows, dnv.arrows), pagination: pick(nv.pagination, ['dots', 'fraction', 'none'] as const, 'dots'), progress: bool(nv.progress, dnv.progress),

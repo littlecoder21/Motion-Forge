@@ -747,6 +747,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
   const mkCard = (k, rep) => {
     const s = slides[k], L = cfg.look;
     const e = el('article', 'mf-card');
+    const card = { el: e, bg: null, copy: null, a: null, k, rep, st: {}, bst: {}, cst: {}, vis: undefined, img: false, act: false, hovered: false, focused: false, pressed: false, stateMix: [0, 0, 0] };
     e.setAttribute('role', 'group'); e.setAttribute('aria-roledescription', 'slide'); e.setAttribute('aria-label', (k + 1) + ' of ' + n);
     const bg = el('div', 'mf-bg'), shade = el('div', 'mf-shade'), copy = el('div', 'mf-copy');
     bg.style.backgroundColor = s.color; bg.style.backgroundPosition = s.focal || '50% 50%';
@@ -761,8 +762,16 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     e.dataset.a = s.align || L.align; e.dataset.v = s.valign || L.valign;
     if (s.image) e.dataset.img = '1';
     e.addEventListener('click', () => onCardClick(k));
+    e.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { card.hovered = true; wake(); } });
+    e.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') { card.hovered = false; wake(); } });
+    e.addEventListener('focusin', () => { card.focused = true; wake(); });
+    e.addEventListener('focusout', () => { card.focused = false; wake(); });
+    e.addEventListener('pointerdown', () => { card.pressed = true; wake(); });
+    e.addEventListener('pointerup', () => { card.pressed = false; wake(); });
+    e.addEventListener('pointercancel', () => { card.pressed = false; wake(); });
     stage.appendChild(e);
-    return { el: e, bg, copy, a, k, rep, st: {}, bst: {}, cst: {}, vis: undefined, img: false, act: false };
+    card.bg = bg; card.copy = copy; card.a = a;
+    return card;
   };
   const sameSlides = (a, b) => {
     if (a === b) return true; if (!a || !b || a.length !== b.length) return false;
@@ -959,10 +968,10 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     pts.push([Q * 2, Q], [Q * 2, -Q]);
     return 'polygon(' + pts.map((p) => r2(cx + p[0] * ux + p[1] * vx) + 'px ' + r2(cy + p[0] * uy + p[1] * vy) + 'px').join(',') + ')';
   };
-  const blank = () => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, o: 1, b: 0, br: 1, zi: 20, clip: '', mask: '', bgx: 0, bgy: 0, bgs: 1, cpx: 0, cpy: 0, co: 1, ox: '', w: 0, h: 0, tf: '', sx: 1, sy: 1, kx: 0, ky: 0, pf: 0, vr: null, vy0: 0 });
+  const blank = () => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, o: 1, b: 0, br: 1, zi: 20, clip: '', mask: '', bgx: 0, bgy: 0, bgs: 1, cpx: 0, cpy: 0, co: 1, ox: '', w: 0, h: 0, tf: '', sx: 1, sy: 1, kx: 0, ky: 0, pf: 0, vr: null, vy0: 0, interacting: false });
   const resetS = (S) => {
     S.x = 0; S.y = 0; S.z = 0; S.rx = 0; S.ry = 0; S.rz = 0; S.s = 1; S.o = 1; S.b = 0; S.br = 1; S.zi = 20; S.clip = ''; S.mask = ''; S.bgx = 0; S.bgy = 0; S.bgs = 1;
-    S.cpx = 0; S.cpy = 0; S.co = 1; S.ox = ''; S.w = 0; S.h = 0; S.tf = ''; S.sx = 1; S.sy = 1; S.kx = 0; S.ky = 0; S.pf = 0; S.vr = null; S.vy0 = 0; return S;
+    S.cpx = 0; S.cpy = 0; S.co = 1; S.ox = ''; S.w = 0; S.h = 0; S.tf = ''; S.sx = 1; S.sy = 1; S.kx = 0; S.ky = 0; S.pf = 0; S.vr = null; S.vy0 = 0; S.interacting = false; return S;
   };
   const SS = blank(); // one reusable style record: no allocation per card per frame
   const originCss = () => { const o = eff.fx.origin; return o === 'top' ? '50% 0%' : o === 'bottom' ? '50% 100%' : o === 'left' ? '0% 50%' : o === 'right' ? '100% 50%' : ''; };
@@ -1015,13 +1024,62 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
   };
 
   let accW = [], accX = [], accE = [], SP = null;
+  let pathCacheRef = null, pathCacheWidth = 0, pathCacheHeight = 0, pathCacheSmooth = false, pathCacheClosed = false, pathCache = null;
   const LINEAR = { tunnel: 1, wave: 1, cascade: 1, isometric: 1, arc: 1, vortex: 1 };
   const INWARD = { ring: 1, cylinder: 1, helix: 1, spiral: 1, orbit: 1, multi: 1 };
+  const customPathData = (sp) => {
+    const source = sp.customPath && sp.customPath.length ? sp.customPath : [{ x: -44, y: 0, z: 0 }, { x: 44, y: 0, z: 0 }];
+    if (pathCache && pathCacheRef === source && pathCacheWidth === W && pathCacheHeight === H && pathCacheSmooth === sp.pathSmooth && pathCacheClosed === sp.pathClosed) return pathCache;
+    const points = source.length > 1 ? source : [source[0], source[0]];
+    const closed = !!sp.pathClosed && points.length > 2;
+    const segments = closed ? points.length : points.length - 1;
+    const coordinate = (point, axis) => axis === 'x' ? (point.x * W) / 100 : axis === 'y' ? (point.y * H) / 100 : point.z;
+    const evaluate = (input) => {
+      const t = closed ? mod(input, 1) : clamp(input, 0, 1);
+      const scaled = t * segments, segment = Math.min(segments - 1, Math.floor(scaled)), local = scaled - segment;
+      const at = (i) => points[closed ? mod(i, points.length) : clamp(i, 0, points.length - 1)];
+      const p0 = at(segment - 1), p1 = at(segment), p2 = at(segment + 1), p3 = at(segment + 2);
+      const sample = {};
+      for (const axis of ['x', 'y', 'z']) {
+        const a = coordinate(p0, axis), b = coordinate(p1, axis), c = coordinate(p2, axis), d = coordinate(p3, axis);
+        if (!sp.pathSmooth) sample[axis] = b + (c - b) * local;
+        else {
+          const t2 = local * local, t3 = t2 * local;
+          sample[axis] = 0.5 * ((2 * b) + (-a + c) * local + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        }
+      }
+      return sample;
+    };
+    const samples = [], count = Math.max(32, segments * 24);
+    let length = 0, previous = evaluate(0);
+    samples.push({ ...previous, distance: 0 });
+    for (let i = 1; i <= count; i++) {
+      const current = evaluate(i / count);
+      length += Math.hypot(current.x - previous.x, current.y - previous.y, current.z - previous.z);
+      samples.push({ ...current, distance: length });
+      previous = current;
+    }
+    pathCache = { samples, length, closed };
+    pathCacheRef = source; pathCacheWidth = W; pathCacheHeight = H; pathCacheSmooth = !!sp.pathSmooth; pathCacheClosed = !!sp.pathClosed;
+    return pathCache;
+  };
+  const sampleCustomPath = (path, distance) => {
+    const d = path.closed && path.length > 0 ? mod(distance, path.length) : clamp(distance, 0, path.length);
+    let low = 0, high = path.samples.length - 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (path.samples[mid].distance < d) low = mid + 1;
+      else high = mid;
+    }
+    const b = path.samples[low], a = path.samples[Math.max(0, low - 1)], span = b.distance - a.distance;
+    const t = span > 0 ? (d - a.distance) / span : 0;
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+  };
   const spatialPrep = () => {
     const sp = eff.spatial, cw = (W * sp.cardW) / 100, ch = (H * sp.cardH) / 100, f = sp.formation;
     let R = (W * sp.radius) / 100, stepDeg = sp.spacing > 0 ? sp.spacing : 360 / Math.max(1, n);
     if (f === 'cylinder') { stepDeg = 360 / Math.max(1, n); R = Math.max(cw * 0.5, (cw + eff.gap) / (2 * Math.tan(PI / Math.max(n, 3)))); }
-    const o = { cw, ch, R, stepDeg, vr: (H * sp.vRadius) / 100, f, sp, R0: 0, psi: 0, chi: 0 };
+    const o = { cw, ch, R, stepDeg, vr: (H * sp.vRadius) / 100, f, sp, R0: 0, psi: 0, chi: 0, path: f === 'custom' ? customPathData(sp) : null };
     // Facing "in" puts the camera inside the ring: the active card sits on the far wall and the band curves toward you.
     o.R0 = LINEAR[f] ? 0 : (sp.facing === 'in' && INWARD[f] ? -R : R);
     if (f === 'sphere') {
@@ -1089,18 +1147,18 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
         break;
       }
       case 'custom': {
-        const pts = sp.customPath && sp.customPath.length ? sp.customPath : [{ x: -44, y: 0, z: 0 }, { x: 44, y: 0, z: 0 }];
-        const count = Math.max(1, pts.length - 1);
-        const indexed = sp.pathReverse ? n - 1 - mod(k - pos, n) : mod(k - pos, n);
-        const t = clamp(indexed / Math.max(1, n - 1), 0, 1);
-        const seg = Math.min(count - 1, Math.floor(t * count));
-        const local = count ? t * count - seg : 0;
-        const pa = pts[seg], pb = pts[Math.min(seg + 1, pts.length - 1)];
-        const mt = sp.pathSmooth ? (local * local * (3 - 2 * local)) : local;
-        px = W * (pa.x + (pb.x - pa.x) * mt) / 100;
-        py = H * (pa.y + (pb.y - pa.y) * mt) / 100;
-        pz = pa.z + (pb.z - pa.z) * mt;
-        if (sp.pathClosed && pts.length > 2) roll = sp.pathSmooth ? local * 180 : 0;
+        const path = SP.path, index = mod(k - pos, n);
+        const pathIndex = sp.pathReverse ? n - 1 - index : index;
+        const pathT = path.closed ? pathIndex / Math.max(1, n) : pathIndex / Math.max(1, n - 1);
+        const distance = pathT * path.length, point = sampleCustomPath(path, distance);
+        px = point.x; py = point.y; pz = point.z;
+        if (sp.orientation === 'path' || sp.orientation === 'tangent') {
+          const delta = Math.max(0.01, path.length / 1000), before = sampleCustomPath(path, distance - delta), after = sampleCustomPath(path, distance + delta);
+          const direction = sp.pathReverse ? -1 : 1;
+          const dx = (after.x - before.x) * direction, dy = (after.y - before.y) * direction, dz = (after.z - before.z) * direction;
+          yaw = Math.atan2(dx, dz) / RAD;
+          pitch = -Math.atan2(dy, Math.hypot(dx, dz)) / RAD;
+        }
         break;
       }
       case 'sphere': {
@@ -1124,7 +1182,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     if (sp.orientation === 'camera') { S.rx = 0; S.ry = 0; S.rz = 0; }
     else if (sp.orientation === 'center') { S.ry = Math.atan2(px, Math.max(1, R + pz)) / RAD; S.rx = 0; }
     else if (sp.orientation === 'manual') { S.ry = sp.cardYaw || 0; S.rx = sp.cardPitch || 0; }
-    else if (sp.orientation === 'tangent') { S.ry = Math.atan2(px, Math.max(1, R + pz)) / RAD; }
+    else if (sp.orientation === 'tangent' && f !== 'custom') { S.ry = Math.atan2(px, Math.max(1, R + pz)) / RAD; }
     S.s = 1 + (sp.activeScale / 100 - 1) * e;
     S.o = 1 - (sp.depthFade / 100) * (1 - fr);
     const role = e > 0.999 ? sp.active : a <= 1.5 ? sp.neighbor : sp.distant;
@@ -1132,6 +1190,9 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     if (role.z !== 0) S.z += role.z * (e > 0.999 ? 1 : a <= 1.5 ? 0.6 : 0.25);
     if (role.opacity !== 100) S.o *= role.opacity / 100;
     if (role.blur !== 0) S.b = Math.max(sp.depthBlur * (1 - fr) * I, role.blur);
+    if (role === sp.active) {
+      S.x += role.x; S.y += role.y; S.rx += role.rx; S.ry += role.ry; S.rz += role.rz;
+    }
     const override = cfg.slides[k] && cfg.slides[k].spatialOverride;
     if (override) {
       if (override.w != null) S.w = W * clamp(override.w, 6, 70) / 100;
@@ -1151,7 +1212,20 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     if (inward) S.o *= clamp((105 - Math.abs(th / RAD)) / 25, 0, 1);
     if (f === 'wave') S.o *= clamp(4.5 - Math.abs(d), 0, 1);
     if (f === 'tunnel' && d < 0) S.o *= clamp(1 + d * 1.1, 0, 1);
-    S.br = 1 - (sp.lighting / 100) * (1 - fr); S.b = sp.depthBlur * (1 - fr) * I; S.zi = Math.round(fr * 100);
+    S.br = 1 - (sp.lighting / 100) * (1 - fr); S.b = Math.max(S.b, sp.depthBlur * (1 - fr) * I); S.zi = Math.round(fr * 100);
+    const interactionCard = cards[k], interactionStyles = [sp.hover, sp.focus, sp.press];
+    if (interactionCard) for (let i = 0; i < interactionStyles.length; i++) {
+      const style = interactionStyles[i], weight = interactionCard.stateMix[i];
+      if (!style.enabled || weight <= 0.001) continue;
+      S.x += style.x * weight; S.y += style.y * weight; S.z += style.z * weight;
+      S.rx += style.rx * weight; S.ry += style.ry * weight; S.rz += style.rz * weight;
+      S.s *= 1 + (style.scale / 100 - 1) * weight;
+      S.o *= 1 + (style.opacity / 100 - 1) * weight;
+      S.b += style.blur * weight;
+      S.br *= 1 + (style.brightness / 100 - 1) * weight;
+      S.tf = ''; S.interacting = true;
+    }
+    if (role === sp.active) S.br *= role.brightness / 100;
     if (vortexRoll != null) {
       S.tf = 'translate3d(' + r2(S.x) + 'px,' + r2(S.y) + 'px,' + r2(S.z) + 'px) rotateZ(' + r2(vortexRoll + (sp.cardYaw || 0)) + 'deg) rotateY(-90deg) rotateX(' + r2(sp.cardPitch || 0) + 'deg) scale(' + r2(S.s * 1000) / 1000 + ')';
       S.vr = vortexRoll + (sp.cardYaw || 0); S.vy0 = sp.cardYaw || 0; // lets the Motion Engine rebuild this transform with its own deltas
@@ -1301,14 +1375,14 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     const st = c.st;
     put(e, st, 'width', r2(S.w) + 'px'); put(e, st, 'height', r2(S.h) + 'px');
     let tf;
-    if (S.tf && !M) tf = S.tf;
+    if (S.vr != null && (M || S.interacting)) tf = (S.pf > 0 ? 'perspective(' + r2(S.pf) + 'px) ' : '') + 'translate3d(' + r2(S.x) + 'px,' + r2(S.y) + 'px,' + r2(S.z) + 'px) rotateZ(' + r2(S.vr + S.rz) + 'deg) rotateY(' + r2(-90 + (S.ry - S.vy0)) + 'deg) rotateX(' + r2(S.rx) + 'deg) scale(' + r2(S.s * 1000) / 1000 + ')';
+    else if (S.tf && !M) tf = S.tf;
     else {
       // Skew, non-uniform scale and per-card perspective only appear when used, so legacy transforms stay byte-identical.
       const sk = S.kx || S.ky ? ' skew(' + r2(S.kx) + 'deg,' + r2(S.ky) + 'deg)' : '';
       const sc = S.sx !== 1 || S.sy !== 1 ? 'scale(' + r2(S.s * S.sx * 1000) / 1000 + ',' + r2(S.s * S.sy * 1000) / 1000 + ')' : 'scale(' + r2(S.s * 1000) / 1000 + ')';
       const pf = S.pf > 0 ? 'perspective(' + r2(S.pf) + 'px) ' : '';
-      if (S.tf && S.vr != null) tf = pf + 'translate3d(' + r2(S.x) + 'px,' + r2(S.y) + 'px,' + r2(S.z) + 'px) rotateZ(' + r2(S.vr + S.rz) + 'deg) rotateY(' + r2(-90 + (S.ry - S.vy0)) + 'deg) rotateX(' + r2(S.rx) + 'deg)' + sk + ' ' + sc;
-      else tf = pf + 'translate3d(' + r2(S.x) + 'px,' + r2(S.y) + 'px,' + r2(S.z) + 'px) rotateX(' + r2(S.rx) + 'deg) rotateY(' + r2(S.ry) + 'deg) rotateZ(' + r2(S.rz) + 'deg)' + sk + ' ' + sc;
+      tf = pf + 'translate3d(' + r2(S.x) + 'px,' + r2(S.y) + 'px,' + r2(S.z) + 'px) rotateX(' + r2(S.rx) + 'deg) rotateY(' + r2(S.ry) + 'deg) rotateZ(' + r2(S.rz) + 'deg)' + sk + ' ' + sc;
     }
     put(e, st, 'transform', tf);
     put(e, st, 'transformOrigin', S.ox || '50% 50%');
@@ -1445,12 +1519,29 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
   };
 
   const wake = () => { if (!running && !destroyed) { running = true; last = 0; raf = win.requestAnimationFrame(tick); } };
+  const stepCardInteractions = (dt) => {
+    if (eff.layout !== 'spatial') return false;
+    const sp = eff.spatial, styles = [sp.hover, sp.focus, sp.press];
+    let live = false;
+    for (const c of cards) {
+      const active = [c.hovered, c.focused, c.pressed];
+      for (let i = 0; i < styles.length; i++) {
+        const target = styles[i].enabled && active[i] ? 1 : 0, current = c.stateMix[i], delta = target - current;
+        if (Math.abs(delta) <= 0.002) { c.stateMix[i] = target; continue; }
+        const duration = reduce ? 0 : sp.interactionDuration;
+        c.stateMix[i] = duration <= 0 ? target : current + delta * Math.min(1, dt * 4600 / duration);
+        live = true;
+      }
+    }
+    return live;
+  };
   const tick = (t) => {
     raf = 0; if (destroyed) return;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
     if (!inView && !dragging && !scrubbing) { running = false; return; }
     const before = pos, mv = advance(dt, t);
     extras(dt, t);
+    const interactionLive = stepCardInteractions(dt);
     let moLive = false;
     if (M) {
       if (M.sec.on || (M.cam.on && M.cam.vz > 0)) {
@@ -1476,10 +1567,10 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     const stagWin = M ? (M.st.on ? M.st.ms * M.st.n : 0) + 80 : (eff.fx.stagger || 0) * 4 + 80;
     const pointerEffects = eff.spatial.mouseTilt > 0 || eff.spatial.mouseDepth > 0;
     const tilting = l === 'spatial' && (Math.abs(tiltX - tiltTX) > 0.002 || Math.abs(tiltY - tiltTY) > 0.002 || pointerEffects && (tiltTX || tiltTY));
-    const alive = mv || moLive || l === 'marquee' || (l === 'spatial' && eff.spatial.autoRotate) || (playing && n > 1) || tilting || t - lastChange < stagWin || dirty;
+    const alive = mv || moLive || interactionLive || l === 'marquee' || (l === 'spatial' && eff.spatial.autoRotate) || (playing && n > 1) || tilting || t - lastChange < stagWin || dirty;
     if (alive || l === 'marquee') render(t);
     dirty = false;
-    const keep = mv || moLive || (l === 'marquee' && !reduce) || (l === 'spatial' && eff.spatial.autoRotate && !reduce) || (playing && n > 1 && !reduce) || tilting || t - lastChange < stagWin;
+    const keep = mv || moLive || interactionLive || (l === 'marquee' && !reduce) || (l === 'spatial' && eff.spatial.autoRotate && !reduce) || (playing && n > 1 && !reduce) || tilting || t - lastChange < stagWin;
     if (keep) raf = win.requestAnimationFrame(tick); else { running = false; hist.length = 0; }
   };
 
@@ -1535,7 +1626,11 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     dirty = true; wake();
   };
   const onUp = (e) => {
-    if (!ptr || (e && e.pointerId != null && e.pointerId !== ptr.id)) return;
+    if (e && e.pointerId != null && ptr && e.pointerId !== ptr.id) return;
+    let releasedCard = false;
+    for (const c of cards) if (c.pressed) { c.pressed = false; releasedCard = true; }
+    if (releasedCard) wake();
+    if (!ptr) return;
     const p = ptr; ptr = null;
     if (!dragging) return;
     dragging = false; root.classList.remove('is-dragging');

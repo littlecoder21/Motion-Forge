@@ -71,6 +71,22 @@ test('model: mo persists through normalize / parse / JSON, and projects without 
   assert.ok(!('mo' in parseProject(JSON.parse(JSON.stringify(p)))), 'v1 file loads classic');
   assert.equal(normalizeProject({ ...p, mo: { enter: { dist: 99999 } } }).mo.enter.dist, 400);
 });
+test('per-card spatial transforms are finite, bounded, and preserve inheritance for missing values', () => {
+  const p = initialProject();
+  p.slides[0].spatialOverride = { x: 900, y: -900, z: 1300, rx: 240, sx: 0, scale: 9, w: 1, h: 100, opacity: Infinity };
+  const normalized = normalizeProject(p).slides[0].spatialOverride;
+  assert.deepEqual(normalized, { x: 500, y: -500, z: 1200, rx: 180, sx: 0.1, scale: 3, w: 6, h: 90 });
+});
+test('spatial active and interaction styles normalize legacy projects and clamp unsafe values', () => {
+  const p = normalizeProject({ ...initialProject(), spatial: {
+    active: { rx: 999, brightness: -1 },
+    hover: { enabled: true, x: 900, scale: 999, opacity: -1, blur: 99, brightness: 300 },
+    interactionDuration: 5000,
+  } });
+  assert.equal(p.spatial.active.rx, 180); assert.equal(p.spatial.active.brightness, 0);
+  assert.deepEqual(p.spatial.hover, { ...defaultSpatial().hover, enabled: true, x: 500, scale: 170, opacity: 0, blur: 12, brightness: 200 });
+  assert.equal(p.spatial.focus.enabled, false); assert.equal(p.spatial.interactionDuration, 1500);
+});
 test('presets: classic presets switch the engine off, saved presets carry it, motion presets keep layout and slides', () => {
   const p = { ...initialProject(), mo: profileFromLegacy(initialProject()) };
   for (const pr of classicPresets.slice(0, 12)) assert.equal(applyPresetTo(p, pr).mo, undefined);
@@ -378,6 +394,35 @@ test('createCarousel is self-contained: its source runs in an empty VM and rende
   const a = run(current, structuredClone(cfg), TRANSITION), b = run(exported, structuredClone(cfg), TRANSITION); assert.deepEqual(b, a);
   const kit = exported(null, null, { __kit: true }); assert.equal(typeof kit.compile, 'function');
   for (const preset of MOTION_PRESETS.slice(0, 6)) { const c2 = { ...base(), layout: 'coverflow', mo: presetProfile(preset) }; assert.deepEqual(run(exported, structuredClone(c2), TRANSITION), run(current, structuredClone(c2), TRANSITION)); }
+});
+test('hover, keyboard focus, and press effects are independent and included in exported runtime', () => {
+  const src = current.toString(); const sandbox = vm.createContext({ Math, Object, Array, Float64Array, Number, String, JSON, parseFloat, parseInt, isFinite, Date });
+  const exported = vm.runInContext('(' + src.replace(/^export\s+/, '') + ')', sandbox);
+  const trace = (createCarousel) => {
+    const defaults = defaultSpatial(), cfg = { ...base(), spatial: {
+      ...defaults, interactionDuration: 0,
+      hover: { ...defaults.hover, enabled: true, x: 16, scale: 120 },
+      focus: { ...defaults.focus, enabled: true, y: 20 },
+      press: { ...defaults.press, enabled: true, scale: 90 },
+    } };
+    const rig = makeRig(createCarousel, cfg); rig.frames(16);
+    const card = rig.stage().children[0], initial = card.style.transform;
+    card.emit('pointerenter', { pointerType: 'touch' }); rig.frames(16);
+    assert.equal(card.style.transform, initial, 'touch pointerenter does not trigger sticky hover');
+    card.emit('pointerenter', { pointerType: 'mouse' }); rig.frames(16);
+    const hovered = card.style.transform; assert.equal(xyz({ transform: hovered })[0] - xyz({ transform: initial })[0], 16);
+    card.emit('pointerleave', { pointerType: 'mouse' }); rig.frames(16);
+    card.emit('focusin', {}); rig.frames(16);
+    const focused = card.style.transform; assert.equal(xyz({ transform: focused })[1] - xyz({ transform: initial })[1], 20);
+    card.emit('focusout', {}); rig.frames(16);
+    card.emit('pointerdown', { pointerType: 'touch' }); rig.frames(16);
+    const pressed = card.style.transform; assert.notEqual(pressed, initial);
+    card.emit('pointerup', { pointerType: 'touch' }); rig.frames(16);
+    assert.equal(card.style.transform, initial);
+    rig.api.destroy?.();
+    return { hovered, focused, pressed };
+  };
+  assert.deepEqual(trace(exported), trace(current));
 });
 test('hot loop stays cheap: 40 cards with stagger + secondary motion + path + camera', () => {
   const slides = Array.from({ length: 40 }, (_, i) => initialProject().slides[i % 10]);

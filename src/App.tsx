@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { ArrowUp, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, Download, Eye, Film, FolderOpen, Grid2X2, Image as ImageIcon, Layers, LayoutGrid, Maximize2, MoreHorizontal, Pause, Play, Plus, RotateCcw, Settings2, Sparkles, Upload, ZoomIn, ZoomOut } from 'lucide-react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowUp, ArrowLeft, ArrowRight, Box, Check, ChevronDown, ChevronRight, Download, Eye, Film, FolderOpen, Grid2X2, Image as ImageIcon, Layers, LayoutGrid, Maximize2, MoreHorizontal, Orbit, Pause, Play, Plus, RotateCcw, Settings2, Sparkles, Upload, ZoomIn, ZoomOut } from 'lucide-react';
 import { Preview } from './components/Preview';
 import { Inspector } from './components/Inspector';
 import { ExportPage } from './components/ExportPage';
@@ -8,6 +8,7 @@ import { PresetLibrary } from './components/PresetLibrary';
 import { ControlList } from './components/controls';
 import { Glyph } from './components/glyphs';
 import { SlideList, type SlideApi } from './components/SlideEditor';
+import { SpatialBuilder } from './components/SpatialBuilder';
 import { MobileEditor, type Shell } from './components/mobile/MobileEditor';
 import type { EditorApi } from './components/editor-types';
 import { useExportRoute } from './hooks/use-export-route';
@@ -20,7 +21,7 @@ import { setPath } from './lib/utils';
 import './export-controls.css';
 import './studio-v2.css';
 
-type Tab = 'Slides' | 'Layouts' | 'Presets' | 'Layers' | 'Assets';
+type Tab = 'Slides' | 'Layouts' | '3D Builder' | 'Presets' | 'Layers' | 'Assets';
 const deviceSizes: Record<string, string> = { Desktop: '100%', Laptop: '86%', Tablet: '68%', Mobile: '40%', 'Large desktop': '100%', 'Ultra-wide': '100%', Custom: '100%' };
 const deviceDimensions: Record<string, string> = { Desktop: '1440 × 900', Laptop: '1440 × 900', Tablet: '768 × 1024', Mobile: '390 × 844', 'Large desktop': '1920 × 1080', 'Ultra-wide': '2560 × 1080' };
 const layersControls = CATEGORIES.find((c) => c.id === 'style')?.subs.find((s) => s.id === 'layers')?.controls ?? [];
@@ -44,6 +45,8 @@ function App() {
   const [zoom, setZoom] = useState(1);
   const [grid, setGrid] = useState(false);
   const [safe, setSafe] = useState(false);
+  const [orbitCamera, setOrbitCamera] = useState(false);
+  const orbitDrag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(() => project.autoplay);
   const [timelineOpen, setTimelineOpen] = useState(true);
   // Export is a page of its own (#/export): Back, reload and links all work, and the editor is not running behind it.
@@ -125,6 +128,25 @@ function App() {
     reader.readAsText(file);
   }
   const setName = useCallback((name: string) => update((p) => ({ ...p, name }), 'name'), [update]);
+  const beginCameraOrbit = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!orbitCamera || project.layout !== 'spatial' || event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    orbitDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveCameraOrbit = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = orbitDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault(); event.stopPropagation();
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    drag.x = event.clientX; drag.y = event.clientY;
+    update((p) => ({ ...p, spatial: { ...p.spatial, yaw: Math.max(-180, Math.min(180, p.spatial.yaw + dx * 0.45)), pitch: Math.max(-75, Math.min(75, p.spatial.pitch + dy * 0.45)) } }), 'spatial.camera.orbit');
+  };
+  const endCameraOrbit = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (orbitDrag.current?.pointerId !== event.pointerId) return;
+    event.preventDefault(); event.stopPropagation();
+    orbitDrag.current = null;
+  };
 
   const toastEl = toast ? <div className="toast-message" role="status"><Check size={14} />{toast}</div> : null;
 
@@ -159,10 +181,11 @@ function App() {
     <div className="workspace">
       <aside className="left-panel">
         <div className="panel-heading"><span>PROJECT</span><button type="button" title="Import project JSON" aria-label="Import project JSON" className="quiet-icon" onClick={() => fileRef.current?.click()}><FolderOpen size={15} /></button><input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { importProject(e.target.files?.[0]); e.target.value = ''; }} /></div>
-        <div className="tab-list" role="tablist">{(['Slides', 'Layouts', 'Presets', 'Layers', 'Assets'] as Tab[]).map((tab, i) => { const Icon = [Film, LayoutGrid, Sparkles, Layers, ImageIcon][i]; return <button type="button" role="tab" aria-selected={activeTab === tab} key={tab} className={`side-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}><Icon size={15} /><span>{tab}</span>{tab === 'Slides' && <em>{String(project.slides.length).padStart(2, '0')}</em>}</button>; })}</div>
+        <div className="tab-list" role="tablist">{(['Slides', 'Layouts', '3D Builder', 'Presets', 'Layers', 'Assets'] as Tab[]).map((tab) => { const Icon = ({ Slides: Film, Layouts: LayoutGrid, '3D Builder': Box, Presets: Sparkles, Layers, Assets: ImageIcon })[tab]; return <button type="button" role="tab" aria-selected={activeTab === tab} key={tab} className={`side-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}><Icon size={15} /><span>{tab}</span>{tab === 'Slides' && <em>{String(project.slides.length).padStart(2, '0')}</em>}</button>; })}</div>
         <div className="sidebar-content">
           {activeTab === 'Slides' && <section><div className="section-row"><span>SLIDE SEQUENCE</span><button type="button" className="text-action" onClick={slides.add}><Plus size={13} /> Add</button></div><SlideList api={slides} /></section>}
           {activeTab === 'Layouts' && <section><div className="section-row"><span>LAYOUT SYSTEMS</span></div><div className="layout-list">{LAYOUT_META.map((item) => <button type="button" key={item.id} className={`layout-option ${project.layout === item.id ? 'chosen' : ''}`} onClick={() => apply((p) => setLayoutValue(p, item.id))}><span className="layout-glyph-v2"><Glyph family="layout" id={item.id} /></span><span><strong>{item.label}</strong><small>{item.descriptor}</small></span>{project.layout === item.id && <Check size={14} />}</button>)}</div></section>}
+          {activeTab === '3D Builder' && <SpatialBuilder api={api} />}
           {activeTab === 'Presets' && <PresetLibrary project={project} onApply={applyPreset} notify={notify} />}
           {activeTab === 'Layers' && <section><div className="section-row"><span>SLIDE LAYERS</span></div><ControlList controls={layersControls} project={project} onChange={set} onApply={apply} /><div className="info-note">Turn layers off to preview — or export — a leaner slide. Copy and images are edited in the inspector.</div></section>}
           {activeTab === 'Assets' && <section><div className="section-row"><span>PROJECT ASSETS</span><button type="button" className="text-action" onClick={() => uploadRef.current?.click()}><Plus size={13} /> Add</button></div><input ref={uploadRef} type="file" accept="image/*" hidden onChange={(e) => { slides.upload(e.target.files?.[0]); e.target.value = ''; }} /><button type="button" className="upload-box" onClick={() => uploadRef.current?.click()}><Upload size={18} /><strong>Upload an image</strong><span>Choose a file from your device</span></button>{project.slides.filter((s) => s.image).map((s) => <button type="button" key={s.id} className="asset-row" onClick={() => { select(project.slides.indexOf(s)); setActiveTab('Slides'); }}><img src={s.image} alt="" /><span>{s.name}</span><ChevronRight size={13} /></button>)}<div className="info-note">Uploaded image data is stored with this project in your browser. For large files, use an image URL to keep project JSON lightweight.</div></section>}
@@ -181,14 +204,17 @@ function App() {
             <button type="button" className="tool-button" title="Fullscreen preview" aria-label="Fullscreen preview" onClick={() => { const el = document.querySelector('.canvas-frame .mf-wrap'); if (el instanceof HTMLElement && el.requestFullscreen) void el.requestFullscreen(); }}><Maximize2 size={15} /></button>
             <button type="button" className={`tool-button ${grid ? 'selected' : ''}`} title="Toggle grid" aria-label="Toggle grid" aria-pressed={grid} onClick={() => setGrid(!grid)}><Grid2X2 size={15} /></button>
             <button type="button" className={`tool-button ${safe ? 'selected' : ''}`} title="Toggle safe area" aria-label="Toggle safe area" aria-pressed={safe} onClick={() => setSafe(!safe)}><span className="safe-icon" /></button>
+            {project.layout === 'spatial' && <button type="button" className={`tool-button ${orbitCamera ? 'selected' : ''}`} title={orbitCamera ? 'Orbit mode on: drag the scene to move the camera' : 'Orbit camera'} aria-label="Orbit camera" aria-pressed={orbitCamera} onClick={() => { orbitDrag.current = null; setOrbitCamera((v) => !v); }}><Orbit size={15} /></button>}
             <span className="tool-separator" />
             <button type="button" className="tool-button" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(1)))}><ZoomOut size={15} /></button><span className="zoom-label mono">{Math.round(zoom * 100)}%</span><button type="button" className="tool-button" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.2, +(z + 0.1).toFixed(1)))}><ZoomIn size={15} /></button>
           </div>
         </div>
         <div className="canvas-stage" ref={stageRef}>
           <div className="stage-ruler"><span>PREVIEW STAGE</span><span className="mono">{viewportDimensions} · {aspectRatio.replace(' / ', ':')}</span></div>
-          <div className={`canvas-frame ${device.toLowerCase().replace(' ', '-')}`} style={{ width: previewWidth === undefined ? fallbackWidth : `${previewWidth}px`, '--zoom': zoom } as CSSProperties}>
+          <div className={`canvas-frame ${device.toLowerCase().replace(' ', '-')} ${orbitCamera ? 'camera-orbiting' : ''}`} style={{ width: previewWidth === undefined ? fallbackWidth : `${previewWidth}px`, '--zoom': zoom } as CSSProperties}>
             <Preview project={project} playing={playing} onSelect={select} onAuto={selectQuiet} onPlayState={setPlaying} device={device} zoom={zoom} grid={grid} safe={safe} ratio={aspectRatio} />
+            {orbitCamera && project.layout === 'spatial' && <div className="camera-orbit-overlay" role="presentation" aria-label="Drag to orbit camera"
+              onPointerDown={beginCameraOrbit} onPointerMove={moveCameraOrbit} onPointerUp={endCameraOrbit} onPointerCancel={endCameraOrbit} />}
           </div>
           <div className="stage-foot"><span><b className="live-dot" /> Changes update in real time</span><span>DRAG, SWIPE OR USE ← → TO NAVIGATE</span></div>
         </div>

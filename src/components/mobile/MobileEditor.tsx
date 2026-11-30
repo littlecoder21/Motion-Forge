@@ -8,6 +8,7 @@ import { ControlList } from '../controls';
 import { MotionPresets } from '../MotionPresets';
 import { PresetLibrary } from '../PresetLibrary';
 import { SlideEditor, SlideList } from '../SlideEditor';
+import { SpatialBuilder } from '../SpatialBuilder';
 import type { EditorApi } from '../editor-types';
 import { useSheet } from './useSheet';
 
@@ -49,13 +50,14 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
   const cat = CATEGORIES.find((c) => c.id === catId) ?? CATEGORIES[0];
   // Sub-groups can be hidden by their gate (e.g. classic motion groups once the Motion Engine is on).
   const subs = cat.subs.filter((s) => subVisible(s, project));
+  const isSpatialBuilder = catId === 'spatial' && subId === 'builder';
   const sub: XSub = subs.find((s) => s.id === subId) ?? subs[0];
   const ratioFor = shell.ratio === 'auto' ? (shell.mode === 'mobile' ? '4 / 3' : '16 / 9') : shell.ratio;
   const ratioNum = useMemo(() => parseRatio(ratioFor, 16 / 9), [ratioFor]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const scrollMemo = useRef<Record<string, number>>({});
 
-  const pickCat = (id: string) => { setCatId(id); setSubId(CATEGORIES.find((c) => c.id === id)?.subs.filter((s) => subVisible(s, project))[0]?.id ?? ''); setNested(null); };
+  const pickCat = (id: string) => { setCatId(id); setSubId(id === 'spatial' ? 'builder' : CATEGORIES.find((c) => c.id === id)?.subs.filter((s) => subVisible(s, project))[0]?.id ?? ''); setNested(null); };
   const pickSub = (id: string) => { scrollMemo.current[`${catId}.${subId}`] = bodyRef.current?.scrollTop ?? 0; setSubId(id); setNested(null); };
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = scrollMemo.current[`${catId}.${subId}`] ?? 0; }, [catId, subId]);
 
@@ -68,7 +70,7 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
   };
 
   const preview = <Preview project={project} playing={shell.playing} onSelect={shell.onSelect} onAuto={shell.onAuto} onPlayState={shell.setPlaying} device={shell.mode === 'mobile' ? 'Mobile' : 'Tablet'} zoom={1} grid={false} safe={false} ratio={ratioFor} fill />;
-  const nestedOpen = !!nested && sub.nested;
+  const nestedOpen = !isSpatialBuilder && !!nested && sub.nested;
 
   return <main className={`m-app ${shell.mode} ${previewOnly ? 'preview-only' : ''}`} style={{ height: shell.viewportH }}>
     <header className="m-toolbar" ref={toolbarRef}>
@@ -93,14 +95,17 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
     {previewOnly ? <button type="button" className="m-fab" onClick={() => setPreviewOnly(false)}><Settings2 size={16} /> Edit</button> : <section className={`m-sheet ${sheet.dragging ? 'dragging' : ''}`} style={{ height: sheet.heightPx }} aria-label="Controls">
       <div className="m-grip" role="separator" aria-orientation="horizontal" aria-label="Resize controls panel. Drag, or use arrow keys." aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(sheet.frac * 100)} tabIndex={0} {...sheet.handleProps}><i /></div>
       <nav className="m-cats" aria-label="Control categories">{CATEGORIES.map((c) => { const Icon = c.icon; return <button type="button" key={c.id} className={c.id === catId ? 'on' : ''} aria-current={c.id === catId ? 'true' : undefined} onClick={() => pickCat(c.id)}><Icon size={18} /><span>{c.label}</span></button>; })}</nav>
-      {subs.length > 1 && <nav className="m-subs" aria-label={`${cat.label} groups`}>{subs.map((s) => <button type="button" key={s.id} className={s.id === subId ? 'on' : ''} aria-current={s.id === subId ? 'true' : undefined} onClick={() => pickSub(s.id)}>{s.label}{s.nested ? <ChevronRight size={12} /> : null}</button>)}</nav>}
+      {(subs.length > 1 || catId === 'spatial') && <nav className="m-subs" aria-label={`${cat.label} groups`}>
+        {catId === 'spatial' && <button type="button" className={isSpatialBuilder ? 'on' : ''} aria-current={isSpatialBuilder ? 'true' : undefined} onClick={() => pickSub('builder')}>Builder</button>}
+        {subs.map((s) => <button type="button" key={s.id} className={s.id === subId ? 'on' : ''} aria-current={s.id === subId ? 'true' : undefined} onClick={() => pickSub(s.id)}>{s.label}{s.nested ? <ChevronRight size={12} /> : null}</button>)}
+      </nav>}
       <div className="m-bodywrap">
         <div className={`m-body ${nestedOpen ? 'covered' : ''}`} ref={bodyRef}>
-          {sub.nested
+          {isSpatialBuilder ? <SpatialBuilder api={api} /> : sub.nested
             ? <button type="button" className="m-launcher" onClick={() => setNested(sub.id)}><span><small>{cat.label.toUpperCase()}</small><strong>{sub.label}</strong>{sub.summary ? <em>{sub.summary(project)}</em> : null}</span><ChevronRight size={18} /></button>
             : renderSub(sub)}
         </div>
-        {sub.nested && <div className={`m-nested ${nestedOpen ? 'open' : ''}`} aria-hidden={!nestedOpen}>
+        {!isSpatialBuilder && sub.nested && <div className={`m-nested ${nestedOpen ? 'open' : ''}`} aria-hidden={!nestedOpen}>
           <div className="m-nested-head"><button type="button" onClick={() => setNested(null)}><ArrowLeft size={16} /> Back</button><strong>{sub.label}</strong></div>
           <div className="m-nested-body">{nestedOpen ? renderSub(sub) : null}</div>
         </div>}

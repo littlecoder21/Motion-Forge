@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createCarousel as legacy } from './fixtures/legacy-runtime.ts';
 import { createCarousel as current } from '../src/lib/runtime.ts';
 import { initialProject, MOTIONS, LAYOUTS, FORMATIONS, defaultFx, defaultSpatial } from '../src/lib/model.ts';
-import { run, TRANSITION } from './scenarios.mjs';
+import { makeRig, run, TRANSITION } from './scenarios.mjs';
 
 const base = () => ({ ...initialProject(), slides: initialProject().slides.slice(0, 8) });
 const same = (cfg, script, opts, label) => {
@@ -28,6 +28,34 @@ test('every non-spatial layout is identical, with and without stagger', () => {
 test('every spatial formation (and facing) is identical', () => {
   for (const formation of FORMATIONS) for (const facing of ['out', 'in', 'front'])
     same({ ...base(), layout: 'spatial', spatial: { ...defaultSpatial(), formation, facing, cardYaw: 10, cardPitch: 6 } }, ['frames:60', 'snap', 'go:1', 'frames:200', 'snap', 'frames:1400', 'snap'], {}, `spatial ${formation}/${facing}`);
+});
+test('custom paths distribute cards by distance and keep closed-path transforms finite', () => {
+  const points = [{ x: -40, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 40, z: 0 }];
+  const cfg = {
+    ...base(), slides: base().slides.slice(0, 4), layout: 'spatial', active: 0,
+    spatial: { ...defaultSpatial(), formation: 'custom', customPath: points, pathSmooth: false, orientation: 'manual', cardW: 20, cardH: 40, activeScale: 100, activeLift: 0, depthFade: 0 },
+  };
+  const rig = makeRig(current, structuredClone(cfg), { W: 1000, H: 600 });
+  rig.frames(16);
+  const positions = rig.snap().map((card) => {
+    const m = /translate3d\((-?[\d.]+)px,(-?[\d.]+)px,(-?[\d.]+)px\)/.exec(card.transform);
+    assert.ok(m, 'cards have a spatial transform');
+    return m.slice(1).map(Number);
+  });
+  const first = positions[0];
+  const progress = positions.map(([x, y]) => {
+    const alongX = x - first[0], alongY = y - first[1];
+    return Math.abs(alongY) < 1 ? alongX : 400 + alongY;
+  });
+  const distances = progress.slice(1).map((value, index) => value - progress[index]);
+  assert.ok(Math.max(...distances) - Math.min(...distances) < 2, `uneven path segments should be sampled at equal distance: ${distances}`);
+  rig.api.destroy();
+
+  const closed = { ...cfg, spatial: { ...cfg.spatial, pathClosed: true, pathSmooth: true, orientation: 'tangent' } };
+  const closedRig = makeRig(current, structuredClone(closed), { W: 1000, H: 600 });
+  closedRig.frames(16);
+  assert.ok(closedRig.snap().every((card) => !/NaN|Infinity/.test(card.transform)), 'closed smooth paths remain finite');
+  closedRig.api.destroy();
 });
 test('spring physics and elastic are identical', () => {
   same({ ...base(), layout: 'standard', motion: 'elastic', fx: { ...defaultFx(), stiffness: 220, damping: 14 } }, TRANSITION, {}, 'elastic');
