@@ -3,13 +3,14 @@ import type { CSSProperties } from 'react';
 import { ArrowUp, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, Download, Eye, Film, FolderOpen, Grid2X2, Image as ImageIcon, Layers, LayoutGrid, Maximize2, MoreHorizontal, Pause, Play, Plus, RotateCcw, Settings2, Sparkles, Upload, ZoomIn, ZoomOut } from 'lucide-react';
 import { Preview } from './components/Preview';
 import { Inspector } from './components/Inspector';
-import { ExportModal } from './components/ExportModal';
+import { ExportPage } from './components/ExportPage';
 import { PresetLibrary } from './components/PresetLibrary';
 import { ControlList } from './components/controls';
 import { Glyph } from './components/glyphs';
 import { SlideList, type SlideApi } from './components/SlideEditor';
 import { MobileEditor, type Shell } from './components/mobile/MobileEditor';
 import type { EditorApi } from './components/editor-types';
+import { useExportRoute } from './hooks/use-export-route';
 import { useProject } from './hooks/use-project';
 import { useViewport } from './hooks/use-viewport';
 import { freshSlide, parseProject, type Project, type Slide } from './lib/model';
@@ -45,7 +46,8 @@ function App() {
   const [safe, setSafe] = useState(false);
   const [playing, setPlaying] = useState(() => project.autoplay);
   const [timelineOpen, setTimelineOpen] = useState(true);
-  const [exportOpen, setExportOpen] = useState(false);
+  // Export is a page of its own (#/export): Back, reload and links all work, and the editor is not running behind it.
+  const { open: exportOpen, openExport, closeExport } = useExportRoute();
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -64,6 +66,7 @@ function App() {
     : undefined;
   const fallbackWidth = device === 'Custom' ? `min(${customViewportWidth}px, 100%)` : deviceSizes[device];
 
+  // The stage element is re-created whenever the editor comes back from the export page (or switches desktop/mobile), so observe it again.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -72,7 +75,7 @@ function App() {
     });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [exportOpen, vp.mode]);
 
   // Keep the preview's play state in step with the Autoplay setting.
   useEffect(() => { setPlaying(project.autoplay); }, [project.autoplay]);
@@ -98,6 +101,8 @@ function App() {
   const api: EditorApi = useMemo(() => ({ project, set, apply, slides, applyPreset, notify }), [project, set, apply, slides, applyPreset, notify]);
 
   useEffect(() => {
+    // Editor shortcuts stay out of the way while the export page is open.
+    if (exportOpen) return;
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
@@ -105,7 +110,7 @@ function App() {
       if (e.code === 'Space' && !(target && target.closest('input,textarea,select,button,[role="slider"],[role="separator"],[role="switch"]'))) { e.preventDefault(); setPlaying((v) => !v); }
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [undo, redo]);
+  }, [undo, redo, exportOpen]);
 
   function importProject(file?: File) {
     if (!file) return; const reader = new FileReader();
@@ -115,13 +120,19 @@ function App() {
   const setName = useCallback((name: string) => update((p) => ({ ...p, name }), 'name'), [update]);
 
   const toastEl = toast ? <div className="toast-message" role="status"><Check size={14} />{toast}</div> : null;
-  const exportEl = exportOpen ? <ExportModal project={project} ratio={aspectRatio} onClose={() => setExportOpen(false)} notify={notify} /> : null;
+
+  if (exportOpen) {
+    return <>
+      <ExportPage project={project} ratio={aspectRatio} onClose={closeExport} notify={notify} />
+      {toastEl}
+    </>;
+  }
 
   if (vp.mode !== 'desktop') {
-    const shell: Shell = { undo, redo, canUndo, canRedo, playing, setPlaying, openExport: () => setExportOpen(true), onSelect: select, onAuto: selectQuiet, ratio, setRatio, saveState, setName, viewportH: vp.h, mode: vp.mode };
+    const shell: Shell = { undo, redo, canUndo, canRedo, playing, setPlaying, openExport, onSelect: select, onAuto: selectQuiet, ratio, setRatio, saveState, setName, viewportH: vp.h, mode: vp.mode };
     return <>
       <MobileEditor api={api} shell={shell} />
-      {exportEl}{toastEl}
+      {toastEl}
     </>;
   }
 
@@ -135,7 +146,7 @@ function App() {
         <span className="top-divider" />
         <button type="button" className={`icon-button ${previewMode ? 'on' : ''}`} onClick={() => setPreviewMode((v) => !v)} title={previewMode ? 'Return to edit mode' : 'Open preview mode'}>{previewMode ? <Settings2 size={15} /> : <Eye size={15} />}<span>{previewMode ? 'Edit' : 'Preview mode'}</span></button>
         <button type="button" className={`icon-button preview-mode ${playing ? 'on' : ''}`} onClick={() => setPlaying(!playing)} title={playing ? 'Pause preview (Space)' : 'Play preview (Space)'}>{playing ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}<span>{playing ? 'Pause' : 'Play'}</span></button>
-        <button type="button" className="export-button" onClick={() => setExportOpen(true)}><Download size={15} /> Export</button>
+        <button type="button" className="export-button" onClick={openExport}><Download size={15} /> Export</button>
       </div>
     </header>
     <div className="workspace">
@@ -181,7 +192,7 @@ function App() {
       </section>
       <aside className="right-panel"><Inspector api={api} /></aside>
     </div>
-    {exportEl}{toastEl}
+    {toastEl}
   </main>;
 }
 export default App;
