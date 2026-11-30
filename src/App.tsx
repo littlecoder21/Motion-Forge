@@ -95,6 +95,13 @@ function App() {
     move: (from: number, to: number) => update((p) => { if (to < 0 || to >= p.slides.length || from === to) return p; const list = [...p.slides]; const [item] = list.splice(from, 1); list.splice(to, 0, item); return { ...p, slides: list, active: to }; }),
     reset: () => update((p) => ({ ...p, slides: p.slides.map((s, i) => (i === p.active ? { ...freshSlide(i), id: s.id } : s)) })),
     upload: (file?: File) => { if (!file) return; const reader = new FileReader(); reader.onload = () => patchSlide('image', String(reader.result)); reader.readAsDataURL(file); },
+    patchSpatialOverride: (key: string, value: number | undefined) => update((p) => ({ ...p, slides: p.slides.map((s, i) => {
+      if (i !== p.active) return s;
+      const overrides = { ...(s.spatialOverride ?? {}) };
+      if (value === undefined) delete overrides[key as keyof typeof overrides];
+      else (overrides as Record<string, number | undefined>)[key] = value;
+      return { ...s, spatialOverride: Object.keys(overrides).length ? overrides : undefined };
+    }) }), `slide.spatialOverride.${key}`),
   }), [project, activeSlide, patchSlide, select, update, notify]);
 
   const applyPreset = useCallback((preset: Preset) => { update((p) => applyPresetTo(p, preset)); notify(`${preset.name} applied`); }, [update, notify]);

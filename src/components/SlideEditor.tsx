@@ -10,6 +10,7 @@ export type SlideApi = {
   project: Project; activeSlide: Slide;
   patchSlide: (key: keyof Slide, value: string) => void; select: (i: number) => void; add: () => void; duplicate: () => void; remove: () => void;
   move: (from: number, to: number) => void; reset: () => void; upload: (file?: File) => void;
+  patchSpatialOverride: (key: string, value: number | undefined) => void;
 };
 const SWATCHES = ['#34455a', '#4d4738', '#354d49', '#4c3947', '#393e55', '#3e4b4d', '#58433d', '#384451', '#4b3f53', '#3e4c3f'];
 const thumbStyle = (s: Slide) => ({ backgroundColor: s.color, backgroundImage: s.image ? `url(${JSON.stringify(s.image)})` : `radial-gradient(ellipse at 80% 20%,${s.accent}70,transparent 60%)` });
@@ -56,6 +57,16 @@ export function SlideEditor({ api }: { api: SlideApi }) {
   const field = (label: string, key: keyof Slide, rows = 0, ph = '') => rows
     ? <label className="field-label">{label}<textarea rows={rows} value={String(s[key] ?? '')} placeholder={ph} onChange={(e) => api.patchSlide(key, e.target.value)} /></label>
     : <label className="field-label">{label}<input value={String(s[key] ?? '')} placeholder={ph} onChange={(e) => api.patchSlide(key, e.target.value)} /></label>;
+  const override = s.spatialOverride ?? {};
+  const transformNumber = (label: string, key: keyof typeof override, value: number, min: number, max: number, unit = '') => (
+    <label className="field-label" key={key}>
+      <span className="ctl-label">{label}{override[key] === undefined ? ' · inherited' : ' · override'}</span>
+      <div className="range-num"><input type="number" value={override[key] ?? value} min={min} max={max} aria-label={`${label} for selected card`}
+        onChange={(e) => api.patchSpatialOverride(key, Number(e.target.value))} /><em>{unit}</em>
+        {override[key] !== undefined && <button type="button" className="quiet-icon" title={`Reset ${label}`} aria-label={`Reset ${label}`} onClick={() => api.patchSpatialOverride(key, undefined)}><RotateCcw size={12} /></button>}
+      </div>
+    </label>
+  );
   return <div className="slide-editor">
     <section className="inspector-section"><div className="section-row"><span>SLIDE CONTENT</span><button type="button" className="quiet-icon" title="Reset slide" aria-label="Reset slide" onClick={api.reset}><RotateCcw size={13} /></button></div>
       {field('Slide name', 'name')}{field('Eyebrow', 'eyebrow')}{field('Headline', 'title', 2)}{field('Description', 'body', 3)}{field('Button label', 'cta')}{field('Button link', 'href', 0, 'https://…')}
@@ -78,5 +89,20 @@ export function SlideEditor({ api }: { api: SlideApi }) {
       <Segment label="Alignment" value={s.align ?? ''} options={[{ value: '', label: 'Default' }, { value: 'start', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'end', label: 'Right' }]} onChange={(v) => api.patchSlide('align', String(v))} />
       <Segment label="Position" value={s.valign ?? ''} options={[{ value: '', label: 'Default' }, { value: 'top', label: 'Top' }, { value: 'center', label: 'Middle' }, { value: 'end', label: 'Bottom' }]} onChange={(v) => api.patchSlide('valign', String(v))} />
     </section>
+    {api.project.layout === 'spatial' && <section className="inspector-section"><div className="section-row"><span>SELECTED CARD · 3D TRANSFORM</span><button type="button" className="quiet-icon" title="Reset all card overrides" aria-label="Reset all card overrides" onClick={() => { for (const key of ['x','y','z','rx','ry','rz','sx','sy','scale','w','h','opacity'] as const) api.patchSpatialOverride(key, undefined); }}><RotateCcw size={13} /></button></div>
+      {transformNumber('Position X', 'x', 0, -500, 500, 'px')}
+      {transformNumber('Position Y', 'y', 0, -500, 500, 'px')}
+      {transformNumber('Position Z', 'z', 0, -1200, 1200, 'px')}
+      {transformNumber('Rotation X', 'rx', 0, -180, 180, '°')}
+      {transformNumber('Rotation Y', 'ry', 0, -180, 180, '°')}
+      {transformNumber('Rotation Z', 'rz', 0, -180, 180, '°')}
+      {transformNumber('Scale X', 'sx', 1, 0.1, 3, '×')}
+      {transformNumber('Scale Y', 'sy', 1, 0.1, 3, '×')}
+      {transformNumber('Uniform scale', 'scale', 1, 0.1, 3, '×')}
+      {transformNumber('Card width', 'w', api.project.spatial.cardW, 6, 70, '%')}
+      {transformNumber('Card height', 'h', api.project.spatial.cardH, 10, 90, '%')}
+      {transformNumber('Opacity', 'opacity', 100, 0, 100, '%')}
+      <small className="ctl-hint">Inherit values by clearing the selected property. Entering a value creates an individual override.</small>
+    </section>}
   </div>;
 }

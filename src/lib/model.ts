@@ -9,17 +9,22 @@ export type Motion =
   | 'slide' | 'fade' | 'zoom' | 'lift' | 'elastic'
   | 'zoomthrough' | 'flip' | 'tilt' | 'depthpush' | 'wipe' | 'diagonal' | 'circle' | 'blinds' | 'blur' | 'parallax' | 'wave';
 export type Formation =
-  | 'ring' | 'cylinder' | 'helix' | 'spiral' | 'tunnel' | 'wave' | 'orbit' | 'sphere' | 'multi'
-  | 'cascade' | 'isometric' | 'arc' | 'vortex';
+  | 'linear' | 'grid' | 'stack' | 'depth' | 'ring' | 'cylinder' | 'helix' | 'spiral' | 'tunnel' | 'wave' | 'orbit' | 'sphere' | 'multi'
+  | 'cascade' | 'isometric' | 'arc' | 'vortex' | 'custom';
 export type Easing = 'Ease out' | 'Ease in out' | 'Linear' | 'Spring' | 'Back' | 'Expo out' | 'Quart in out' | 'Circ out' | 'Custom';
 export type CardStyle = 'classic' | 'frame' | 'polaroid' | 'glass' | 'glow';
 export type WheelMode = 'swipe' | 'scroll';
 export const THEME_IDS = ['custom', 'midnight-prism', 'neon-aurora', 'violet-nebula', 'mountain-dawn', 'mountain-dawn-mesh', 'ocean-glass', 'paper-ink', 'sage-atelier', 'citrus-pop', 'electric-lime'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
+export type CardTransform = {
+  x: number; y: number; z: number; rx: number; ry: number; rz: number; sx: number; sy: number; scale: number;
+  w: number; h: number; opacity: number;
+};
 export type Slide = {
   id: string; name: string; eyebrow: string; title: string; body: string; cta: string; image: string; color: string; accent: string; focal: string;
   href?: string; align?: string; valign?: string;
+  spatialOverride?: Partial<CardTransform>;
 };
 export type Fx = {
   intensity: number; depth: number; blur: number; delay: number; stagger: number; overshoot: number;
@@ -36,6 +41,14 @@ export type Spatial = {
   cardYaw: number; cardPitch: number;
   /** Depth added per slide (% of card width) — cascade and vortex. */
   depthStep: number;
+  /** Versioned 3D builder additions. Optional values remain derived when absent. */
+  orientation: 'formation' | 'camera' | 'path' | 'tangent' | 'center' | 'manual';
+  customPath: Array<{ x: number; y: number; z: number }>;
+  pathClosed: boolean; pathSmooth: boolean; pathReverse: boolean;
+  gridRows: number; gridCols: number; horizontalGap: number; verticalGap: number; depthGap: number;
+  active: { scale: number; z: number; opacity: number; blur: number };
+  neighbor: { scale: number; z: number; opacity: number; blur: number };
+  distant: { scale: number; z: number; opacity: number; blur: number };
 };
 export type Nav = {
   arrows: boolean; pagination: 'dots' | 'fraction' | 'none'; progress: boolean; thumbs: boolean; position: 'bottom' | 'center' | 'sides';
@@ -63,6 +76,7 @@ export type Project = {
 export const LAYOUTS: Layout[] = ['standard', 'hero', 'multi', 'centered', 'coverflow', 'stack', 'vertical', 'marquee', 'spotlight', 'accordion', 'fan', 'wheel', 'deck', 'spatial'];
 export const MOTIONS: Motion[] = ['slide', 'fade', 'zoom', 'lift', 'elastic', 'zoomthrough', 'flip', 'tilt', 'depthpush', 'wipe', 'diagonal', 'circle', 'blinds', 'blur', 'parallax', 'wave'];
 export const FORMATIONS: Formation[] = ['ring', 'cylinder', 'helix', 'spiral', 'tunnel', 'wave', 'orbit', 'sphere', 'multi', 'cascade', 'isometric', 'arc', 'vortex'];
+export const BUILDER_FORMATIONS: Formation[] = ['linear', 'grid', 'stack', 'depth', 'ring', 'cylinder', 'helix', 'spiral', 'tunnel', 'wave', 'orbit', 'sphere', 'multi', 'cascade', 'isometric', 'arc', 'vortex', 'custom'];
 export const CARD_STYLES: CardStyle[] = ['classic', 'frame', 'polaroid', 'glass', 'glow'];
 export const EASINGS: Easing[] = ['Ease out', 'Ease in out', 'Linear', 'Spring', 'Back', 'Expo out', 'Quart in out', 'Circ out', 'Custom'];
 export const PAGED: Layout[] = ['standard', 'hero', 'vertical'];
@@ -76,6 +90,16 @@ export const defaultSpatial = (): Spatial => ({
   perspective: 1200, distance: 0, pitch: 0, yaw: 0, roll: 0, mouseTilt: 6, mouseDepth: 0, facing: 'out', depthFade: 55, depthBlur: 0, lighting: 45,
   activeScale: 112, activeLift: 40, snap: true, autoRotate: false, speed: 14, reverse: false, pauseHover: true, clickFocus: true, backface: false,
   cardYaw: 0, cardPitch: 0, depthStep: 12,
+  orientation: 'formation',
+  customPath: [
+    { x: -44, y: 0, z: 0 }, { x: -22, y: 6, z: -16 }, { x: 0, y: 10, z: -28 },
+    { x: 22, y: 6, z: -16 }, { x: 44, y: 0, z: 0 },
+  ],
+  pathClosed: false, pathSmooth: true, pathReverse: false,
+  gridRows: 2, gridCols: 5, horizontalGap: 8, verticalGap: 12, depthGap: 8,
+  active: { scale: 100, z: 0, opacity: 100, blur: 0 },
+  neighbor: { scale: 100, z: 0, opacity: 100, blur: 0 },
+  distant: { scale: 100, z: 0, opacity: 100, blur: 0 },
 });
 export const defaultNav = (): Nav => ({ arrows: true, pagination: 'dots', progress: false, thumbs: false, position: 'bottom', arrowStyle: 'round', paginationStyle: 'bar', keyboard: true, drag: true, touch: true, wheel: true, wheelMode: 'swipe', invert: false, sensitivity: 100, pauseOnHover: true });
 export const defaultLook = (): Look => ({
@@ -122,6 +146,12 @@ function normalizeSlide(raw: unknown, index: number): Slide {
   out.href = str(r.href, '#');
   out.align = pick(r.align, ['', 'start', 'center', 'end'] as const, '');
   out.valign = pick(r.valign, ['', 'top', 'center', 'end'] as const, '');
+  if (isObj(r.spatialOverride)) {
+    const o = r.spatialOverride;
+    const keys = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'sx', 'sy', 'scale', 'w', 'h', 'opacity'] as const;
+    out.spatialOverride = {};
+    for (const key of keys) if (typeof o[key] === 'number' && Number.isFinite(o[key])) out.spatialOverride[key] = o[key];
+  }
   return out;
 }
 
@@ -164,7 +194,7 @@ export function normalizeProject(raw: unknown): Project {
       origin: pick(fx.origin, ['center', 'top', 'bottom', 'left', 'right'] as const, 'center'), speed: num(fx.speed, dfx.speed, 10, 300), reverse: bool(fx.reverse, false),
     },
     spatial: {
-      formation: pick(sp.formation, FORMATIONS, dsp.formation), radius: num(sp.radius, dsp.radius, 10, 90), vRadius: num(sp.vRadius, dsp.vRadius, 0, 60),
+      formation: pick(sp.formation, BUILDER_FORMATIONS, dsp.formation), radius: num(sp.radius, dsp.radius, 10, 90), vRadius: num(sp.vRadius, dsp.vRadius, 0, 60),
       cardW: num(sp.cardW, dsp.cardW, 6, 70), cardH: num(sp.cardH, dsp.cardH, 20, 90), spacing: num(sp.spacing, dsp.spacing, 0, 120), elevation: num(sp.elevation, dsp.elevation, -40, 40),
       rise: num(sp.rise, dsp.rise, -40, 40), amplitude: num(sp.amplitude, dsp.amplitude, 0, 40), twist: num(sp.twist, dsp.twist, -60, 60),
       perspective: num(sp.perspective, dsp.perspective, 300, 3000), distance: num(sp.distance, dsp.distance, -800, 800),
@@ -174,6 +204,29 @@ export function normalizeProject(raw: unknown): Project {
       snap: bool(sp.snap, dsp.snap), autoRotate: bool(sp.autoRotate, dsp.autoRotate), speed: num(sp.speed, dsp.speed, 2, 120), reverse: bool(sp.reverse, false),
       pauseHover: bool(sp.pauseHover, dsp.pauseHover), clickFocus: bool(sp.clickFocus, dsp.clickFocus), backface: bool(sp.backface, dsp.backface),
       cardYaw: num(sp.cardYaw, dsp.cardYaw, -85, 85), cardPitch: num(sp.cardPitch, dsp.cardPitch, -85, 85), depthStep: num(sp.depthStep, dsp.depthStep, 0, 100),
+      orientation: pick(sp.orientation, ['formation', 'camera', 'path', 'tangent', 'center', 'manual'] as const, dsp.orientation),
+      customPath: Array.isArray(sp.customPath)
+        ? sp.customPath.slice(0, 24).filter(isObj).map((p) => ({ x: num(p.x, 0, -100, 100), y: num(p.y, 0, -100, 100), z: num(p.z, 0, -200, 200) }))
+        : dsp.customPath,
+      pathClosed: bool(sp.pathClosed, dsp.pathClosed), pathSmooth: bool(sp.pathSmooth, dsp.pathSmooth), pathReverse: bool(sp.pathReverse, dsp.pathReverse),
+      gridRows: Math.round(num(sp.gridRows, dsp.gridRows, 1, 8)), gridCols: Math.round(num(sp.gridCols, dsp.gridCols, 1, 12)),
+      horizontalGap: num(sp.horizontalGap, dsp.horizontalGap, 0, 30), verticalGap: num(sp.verticalGap, dsp.verticalGap, 0, 30),
+      depthGap: num(sp.depthGap, dsp.depthGap, 0, 30),
+      active: isObj(sp.active) ? {
+        scale: num(sp.active.scale, dsp.active.scale, 70, 170),
+        z: num(sp.active.z, dsp.active.z, -200, 300), opacity: num(sp.active.opacity, dsp.active.opacity, 0, 100),
+        blur: num(sp.active.blur, dsp.active.blur, 0, 12),
+      } : dsp.active,
+      neighbor: isObj(sp.neighbor) ? {
+        scale: num(sp.neighbor.scale, dsp.neighbor.scale, 70, 170),
+        z: num(sp.neighbor.z, dsp.neighbor.z, -200, 300), opacity: num(sp.neighbor.opacity, dsp.neighbor.opacity, 0, 100),
+        blur: num(sp.neighbor.blur, dsp.neighbor.blur, 0, 12),
+      } : dsp.neighbor,
+      distant: isObj(sp.distant) ? {
+        scale: num(sp.distant.scale, dsp.distant.scale, 70, 170),
+        z: num(sp.distant.z, dsp.distant.z, -200, 300), opacity: num(sp.distant.opacity, dsp.distant.opacity, 0, 100),
+        blur: num(sp.distant.blur, dsp.distant.blur, 0, 12),
+      } : dsp.distant,
     },
     nav: {
       arrows: bool(nv.arrows, dnv.arrows), pagination: pick(nv.pagination, ['dots', 'fraction', 'none'] as const, 'dots'), progress: bool(nv.progress, dnv.progress),

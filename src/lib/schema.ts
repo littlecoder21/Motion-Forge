@@ -41,11 +41,13 @@ export const MOTION_META: { id: Motion; label: string; descriptor: string }[] = 
   { id: 'wave', label: 'Liquid wave', descriptor: 'Rippling edge' },
 ];
 export const FORMATION_META: { id: Formation; label: string; descriptor: string }[] = [
+  { id: 'linear', label: 'Linear', descriptor: 'Straight horizontal rail' }, { id: 'grid', label: 'Grid', descriptor: 'Rows and columns' },
+  { id: 'stack', label: 'Stack', descriptor: 'Layered cards' }, { id: 'depth', label: 'Depth stack', descriptor: 'Reciding depth stack' },
   { id: 'ring', label: 'Ring', descriptor: 'Circular carousel' }, { id: 'cylinder', label: 'Cylinder', descriptor: 'Edge-to-edge panels' }, { id: 'helix', label: 'Helix', descriptor: 'Climbing spiral' },
   { id: 'spiral', label: 'Spiral', descriptor: 'Inward spiral' }, { id: 'tunnel', label: 'Tunnel', descriptor: 'Receding depth' }, { id: 'wave', label: 'Wave', descriptor: 'Rolling sine wave' },
   { id: 'orbit', label: 'Orbit', descriptor: 'Tilted halo' }, { id: 'sphere', label: 'Sphere', descriptor: 'Globe of cards (8+)' }, { id: 'multi', label: 'Multi-orbit', descriptor: 'Two staggered rings' },
   { id: 'cascade', label: 'Cascade', descriptor: 'Receding staircase' }, { id: 'isometric', label: 'Isometric', descriptor: 'Parallel plates' }, { id: 'arc', label: 'Arc wheel', descriptor: 'Horseshoe of cards' },
-  { id: 'vortex', label: 'Vortex', descriptor: 'Tiled wormhole (16+)' },
+  { id: 'vortex', label: 'Vortex', descriptor: 'Tiled wormhole (16+)' }, { id: 'custom', label: 'Custom path', descriptor: 'Editable spatial curve' },
 ];
 export const CARD_STYLE_OPTS: Opt[] = [
   { value: 'classic', label: 'Classic', note: 'Full-bleed photo card' }, { value: 'frame', label: 'Framed print', note: 'White border all around' },
@@ -202,8 +204,31 @@ export const CATEGORIES: Cat[] = [
         { kind: 'note', text: 'Cylinder and Sphere look best with 6–8+ slides.', show: isFormation('cylinder', 'sphere') },
         { kind: 'note', text: 'Vortex, Cascade, Arc wheel and Isometric look best with 12+ slides — presets add sample slides for you.', show: isFormation('vortex', 'cascade', 'arc', 'isometric') },
       ] },
+      { id: 'path', label: 'Custom path', nested: true, summary: (p) => `${p.spatial.customPath.length} points`, controls: [
+        gateNot3D,
+        toggle('spatial.pathSmooth', 'Smooth interpolation', { show: isFormation('custom') }),
+        toggle('spatial.pathClosed', 'Close path', { show: isFormation('custom') }),
+        toggle('spatial.pathReverse', 'Reverse direction', { show: isFormation('custom') }),
+        { kind: 'actions', label: 'Path presets', show: isFormation('custom'), items: [
+          { label: 'Arc', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: [{x:-44,y:8,z:-10},{x:-22,y:22,z:-20},{x:0,y:26,z:-28},{x:22,y:22,z:-20},{x:44,y:8,z:-10}] } }) },
+          { label: 'S curve', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: [{x:-44,y:-10,z:-10},{x:-22,y:18,z:-30},{x:0,y:-12,z:-16},{x:22,y:18,z:-30},{x:44,y:-10,z:-10}] } }) },
+          { label: 'Wave', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: [{x:-44,y:-16,z:0},{x:-22,y:16,z:-12},{x:0,y:-16,z:-24},{x:22,y:16,z:-12},{x:44,y:-16,z:0}] } }) },
+          { label: 'Helix', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: [{x:-30,y:-24,z:-20},{x:-38,y:-8,z:-40},{x:0,y:10,z:-60},{x:38,y:26,z:-40},{x:30,y:42,z:-20}] } }) },
+        ] },
+        { kind: 'actions', label: 'Path points', show: isFormation('custom'), items: [
+          { label: 'Add point', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: [...p.spatial.customPath, { x: 0, y: 0, z: -(p.spatial.customPath.length * 4) }] } }) },
+          { label: 'Remove last', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: p.spatial.customPath.length > 2 ? p.spatial.customPath.slice(0, -1) : p.spatial.customPath } }) },
+          { label: 'Reset', apply: (p) => ({ ...p, spatial: { ...p.spatial, customPath: defaultSpatial().customPath } }) },
+        ] },
+        { kind: 'note', text: 'Edit exact point coordinates in project JSON or select custom path presets. Points are distributed by arc distance at preview time.' },
+      ] },
       { id: 'geometry', label: 'Geometry', controls: [
         gateNot3D,
+        range('spatial.gridRows', 'Grid rows', 1, 8, { unit: '', show: isFormation('grid') }),
+        range('spatial.gridCols', 'Grid columns', 1, 12, { unit: '', show: isFormation('grid') }),
+        range('spatial.horizontalGap', 'Horizontal gap', 0, 30, { unit: '%', show: isFormation('grid', 'stack', 'depth') }),
+        range('spatial.verticalGap', 'Vertical gap', 0, 30, { unit: '%', show: isFormation('grid', 'stack') }),
+        range('spatial.depthGap', 'Depth gap', 0, 30, { unit: '%', show: isFormation('grid', 'stack', 'depth') }),
         range('spatial.radius', 'Radius', 10, 90, { unit: '%', show: isFormation('ring', 'helix', 'spiral', 'orbit', 'sphere', 'multi', 'tunnel', 'wave', 'arc', 'vortex') }),
         range('spatial.vRadius', 'Vertical radius', 0, 60, { unit: '%', show: isFormation('orbit', 'arc') }),
         range('spatial.cardW', 'Card width', 6, 70, { unit: '%', show: spatial }), range('spatial.cardH', 'Card height', 10, 90, { unit: '%', show: spatial }),
@@ -228,6 +253,10 @@ export const CATEGORIES: Cat[] = [
       ] },
       { id: 'rotation', label: 'Rotation', controls: [
         gateNot3D,
+        { kind: 'segment', key: 'spatial.orientation', label: 'Card orientation', show: spatial, options: [
+          { value: 'formation', label: 'Formation' }, { value: 'camera', label: 'Face camera' }, { value: 'path', label: 'Follow path' },
+          { value: 'tangent', label: 'Tangent' }, { value: 'center', label: 'Look at center' }, { value: 'manual', label: 'Manual' },
+        ] },
         { kind: 'segment', key: 'spatial.facing', label: 'Card facing', show: isFormation('ring', 'cylinder', 'helix', 'spiral', 'orbit', 'multi', 'arc'), options: [{ value: 'out', label: 'Outward' }, { value: 'in', label: 'Inside view' }, { value: 'front', label: 'Always front' }],
           hint: 'Inside view puts the camera in the ring: a concave, curved-screen panorama.' },
         range('nav.sensitivity', 'Rotation sensitivity', 40, 250, { unit: '%', show: spatial }),
@@ -235,6 +264,18 @@ export const CATEGORIES: Cat[] = [
       ] },
       { id: 'depth', label: 'Depth', controls: [
         gateNot3D,
+        range('spatial.active.scale', 'Active scale', 70, 170, { unit: '%', show: spatial }),
+        range('spatial.active.z', 'Active Z offset', -200, 300, { unit: 'px', show: spatial }),
+        range('spatial.active.opacity', 'Active opacity', 0, 100, { unit: '%', show: spatial }),
+        range('spatial.active.blur', 'Active blur', 0, 12, { unit: 'px', show: spatial }),
+        range('spatial.neighbor.scale', 'Neighbor scale', 70, 170, { unit: '%', show: spatial }),
+        range('spatial.neighbor.z', 'Neighbor Z offset', -200, 300, { unit: 'px', show: spatial }),
+        range('spatial.neighbor.opacity', 'Neighbor opacity', 0, 100, { unit: '%', show: spatial }),
+        range('spatial.neighbor.blur', 'Neighbor blur', 0, 12, { unit: 'px', show: spatial }),
+        range('spatial.distant.scale', 'Distant scale', 70, 170, { unit: '%', show: spatial }),
+        range('spatial.distant.z', 'Distant Z offset', -200, 300, { unit: 'px', show: spatial }),
+        range('spatial.distant.opacity', 'Distant opacity', 0, 100, { unit: '%', show: spatial }),
+        range('spatial.distant.blur', 'Distant blur', 0, 12, { unit: 'px', show: spatial }),
         range('spatial.depthFade', 'Depth fade', 0, 100, { unit: '%', show: spatial }), range('spatial.depthBlur', 'Depth blur', 0, 12, { unit: 'px', show: spatial, hint: 'Blur is GPU-heavy — keep low on mobile.' }),
         range('spatial.lighting', 'Depth shading', 0, 90, { unit: '%', show: spatial }), range('spatial.activeScale', 'Active scale', 90, 170, { unit: '%', show: spatial }), range('spatial.activeLift', 'Active lift', 0, 300, { unit: 'px', show: spatial }),
       ] },

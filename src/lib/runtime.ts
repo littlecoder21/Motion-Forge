@@ -1039,6 +1039,22 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     const dstep = sp.depthStep == null ? 12 : sp.depthStep;
     let px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0, fr = 1 - Math.min(1, a), circ = false, vortexRoll = null;
     switch (f) {
+      case 'linear':
+        px = d * cw * (1 + sp.horizontalGap / 100); break;
+      case 'grid': {
+        const rows = sp.gridRows || 2, cols = sp.gridCols || 5;
+        const r = mod(k, rows), c = Math.floor(k / rows) % cols;
+        px = (c - (cols - 1) / 2) * cw * (1 + sp.horizontalGap / 100);
+        py = (r - (rows - 1) / 2) * ch * (1 + sp.verticalGap / 100);
+        pz = -r * cw * sp.depthGap / 100;
+        break;
+      }
+      case 'stack':
+        px = d * cw * sp.horizontalGap / 100; py = d * ch * sp.verticalGap / 100;
+        pz = -d * cw * sp.depthGap / 100; break;
+      case 'depth':
+        px = d * cw * sp.horizontalGap / 100; pz = -d * cw * sp.depthGap / 100;
+        break;
       case 'ring': case 'cylinder': circ = true; px = R * Math.sin(th); pz = R * Math.cos(th); break;
       case 'orbit': circ = true; px = R * Math.sin(th); pz = R * Math.cos(th); py = vr * (Math.cos(th) - 1); break;
       case 'helix': circ = true; px = R * Math.sin(th); pz = R * Math.cos(th); py = d * H * sp.rise / 100; break;
@@ -1072,6 +1088,21 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
         fr = d >= 0 ? 1 - Math.min(1, d / Math.max(4, n * 0.55)) : 1 - Math.min(1, -d * 0.7);
         break;
       }
+      case 'custom': {
+        const pts = sp.customPath && sp.customPath.length ? sp.customPath : [{ x: -44, y: 0, z: 0 }, { x: 44, y: 0, z: 0 }];
+        const count = Math.max(1, pts.length - 1);
+        const indexed = sp.pathReverse ? n - 1 - mod(k - pos, n) : mod(k - pos, n);
+        const t = clamp(indexed / Math.max(1, n - 1), 0, 1);
+        const seg = Math.min(count - 1, Math.floor(t * count));
+        const local = count ? t * count - seg : 0;
+        const pa = pts[seg], pb = pts[Math.min(seg + 1, pts.length - 1)];
+        const mt = sp.pathSmooth ? (local * local * (3 - 2 * local)) : local;
+        px = W * (pa.x + (pb.x - pa.x) * mt) / 100;
+        py = H * (pa.y + (pb.y - pa.y) * mt) / 100;
+        pz = pa.z + (pb.z - pa.z) * mt;
+        if (sp.pathClosed && pts.length > 2) roll = sp.pathSmooth ? local * 180 : 0;
+        break;
+      }
       case 'sphere': {
         const G = 2.399963229728653, N = Math.max(1, n), y = clamp(1 - (2 * (k + 0.5)) / N, -1, 1), rho = Math.sqrt(1 - y * y), phi = k * G;
         const x0 = rho * Math.cos(phi), z0 = rho * Math.sin(phi), al = SP.psi - PI / 2;
@@ -1089,8 +1120,29 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     const e = Math.max(0, 1 - Math.abs(d));
     const pointerDepth = (sp.mouseDepth || 0) * (tiltX * Math.sin(th) - tiltY * Math.cos(th));
     S.w = cw; S.h = ch; S.x = (W - cw) / 2 + px; S.y = (H - ch) / 2 + py + (H * sp.elevation) / 100; S.z = pz + sp.activeLift * e + pointerDepth;
-    S.ry = yaw + (sp.cardYaw || 0); S.rx = pitch + (sp.cardPitch || 0); S.rz = roll; S.s = 1 + (sp.activeScale / 100 - 1) * e;
+    S.ry = yaw + (sp.cardYaw || 0); S.rx = pitch + (sp.cardPitch || 0); S.rz = roll;
+    if (sp.orientation === 'camera') { S.rx = 0; S.ry = 0; S.rz = 0; }
+    else if (sp.orientation === 'center') { S.ry = Math.atan2(px, Math.max(1, R + pz)) / RAD; S.rx = 0; }
+    else if (sp.orientation === 'manual') { S.ry = sp.cardYaw || 0; S.rx = sp.cardPitch || 0; }
+    else if (sp.orientation === 'tangent') { S.ry = Math.atan2(px, Math.max(1, R + pz)) / RAD; }
+    S.s = 1 + (sp.activeScale / 100 - 1) * e;
     S.o = 1 - (sp.depthFade / 100) * (1 - fr);
+    const role = e > 0.999 ? sp.active : a <= 1.5 ? sp.neighbor : sp.distant;
+    if (role.scale !== 100) S.s *= role.scale / 100;
+    if (role.z !== 0) S.z += role.z * (e > 0.999 ? 1 : a <= 1.5 ? 0.6 : 0.25);
+    if (role.opacity !== 100) S.o *= role.opacity / 100;
+    if (role.blur !== 0) S.b = Math.max(sp.depthBlur * (1 - fr) * I, role.blur);
+    const override = cfg.slides[k] && cfg.slides[k].spatialOverride;
+    if (override) {
+      if (override.w != null) S.w = W * clamp(override.w, 6, 70) / 100;
+      if (override.h != null) S.h = H * clamp(override.h, 10, 90) / 100;
+      S.x += override.x || 0; S.y += override.y || 0; S.z += override.z || 0;
+      S.rx += override.rx || 0; S.ry += override.ry || 0; S.rz += override.rz || 0;
+      S.sx = override.sx == null ? 1 : override.sx;
+      S.sy = override.sy == null ? 1 : override.sy;
+      S.s *= override.scale == null ? 1 : override.scale;
+      if (override.opacity != null) S.o *= clamp(override.opacity, 0, 100) / 100;
+    }
     if (f === 'helix' || f === 'spiral' || f === 'isometric') S.o *= clamp((1 - a) / 0.2, 0, 1);
     // Cascade and Vortex are one-sided: the queue stretches ahead of the active card and only fades at its far end.
     if (f === 'cascade' || f === 'vortex') S.o *= clamp((n - 1.5 - d) / 1.5, 0, 1);
