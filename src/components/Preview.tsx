@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { createCarousel } from '@/lib/runtime';
 import { RUNTIME_CSS } from '@/lib/runtime-css';
+import { TX_CSS, txKit } from '@/lib/transitions';
 import type { Project } from '@/lib/model';
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
 const CSS_ID = 'mf-runtime-css';
 function ensureRuntimeCss() {
   if (document.getElementById(CSS_ID)) return;
-  const style = document.createElement('style'); style.id = CSS_ID; style.textContent = RUNTIME_CSS; document.head.appendChild(style);
+  const style = document.createElement('style'); style.id = CSS_ID; style.textContent = RUNTIME_CSS + TX_CSS; document.head.appendChild(style);
 }
 
 /**
@@ -29,6 +30,7 @@ export function Preview({ project, playing, onSelect, onAuto, onPlayState, devic
     const el = host.current; if (!el) return;
     const carousel = createCarousel(el, latest.current.project, {
       preview: true,
+      tx: txKit,
       onChange: (index: number, source: string) => (source === 'auto' ? latest.current.onAuto(index) : latest.current.onSelect(index)),
       onPlay: (value: boolean) => latest.current.onPlayState(value),
     });

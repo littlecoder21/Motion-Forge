@@ -1,0 +1,41 @@
+export type TxEase = { t: string; os: number; z: number; b: [number, number, number, number] };
+export type TxEnv = { t: 'none' | 'bell' | 'rise' | 'fall'; pk: number; pw: number };
+export type TxParamValue = number | string | [number, number];
+export type TxLayer = {
+  id: string; m: string; name: string; on: boolean; str: number; tgt: 'both' | 'out' | 'in' | 'result'; o: number; n: number; bl: string;
+  win: [number, number]; shape: TxEase; rev: boolean; env: TxEnv; mk: { inv: number; off: number; cont: number } | null; p: Record<string, TxParamValue>;
+};
+export type TxDir = { m: 'auto' | 'left' | 'right' | 'up' | 'down' | 'custom'; ang: number; nav: 'mirror' | 'same' };
+export type TxQuality = 'auto' | 'performance' | 'balanced' | 'high';
+export type TxConfig = {
+  v: 1; on: boolean; preset: string; name: string; duration: number; ease: TxEase; dir: TxDir; seed: number; edge: 'clamp' | 'mirror';
+  quality: TxQuality; text: 'fade' | 'rise' | 'cut'; layers: TxLayer[];
+};
+export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; opts?: [number, string?][] };
+export type TxModule = { id: string; kind: 'distort' | 'chroma' | 'blur' | 'reveal' | 'color'; cat?: string; name?: string; desc?: string; deps: string[]; p: TxParam[]; glsl: string };
+export type TxHandle = { key: string; state: 'loading' | 'ready' | 'error'; tex: WebGLTexture; w: number; h: number; used: number; pin: number; snap?: boolean };
+export type TxSlide = { image?: string; color?: string; accent?: string; focal?: string };
+export type TxFrame = { cfg: TxConfig; a: TxHandle; b: TxHandle; fa?: [number, number]; fb?: [number, number]; p: number; dir: [number, number]; ds: number };
+export type TxRenderer = {
+  gl: WebGLRenderingContext; canvas: HTMLCanvasElement; error: string; scale: number; q: { oct: number; taps: number; dpr: number; max: number }; quality: string;
+  image(s: TxSlide): TxHandle; draw(f: TxFrame): boolean; snapshot(): TxHandle | null; resize(w: number, h: number, dpr: number, scale?: number): boolean;
+  prime(cfg: TxConfig): boolean; dispose(): void; source(cfg: TxConfig): string;
+};
+export type TxControllerOptions = {
+  doc: Document; win?: Window; count(): number; slide(k: number): TxSlide | undefined; card(k: number): HTMLElement | null; axis?(): number; center?(): number; size?(): [number, number]; wake?(): void;
+};
+export type TxState = { live: boolean; host: number; other: number; p?: number };
+export type TxController = {
+  configure(raw: unknown): void; frame(pos: number, moveDir: number, dragging: boolean): TxState; warm(center: number): void; end(): void; destroy(): void; release(): void;
+  state: TxState; on(): boolean; busy(): boolean; duration(): number; ease(x: number): number; config(): TxConfig | null; error(): string;
+};
+export type TxKit = {
+  version: number; MODS: Record<string, TxModule>; MAXL: number; CURVE_IDS: string[]; MONO: Set<string>; BLENDS: string[]; QUALITY: Record<string, unknown>;
+  makeCurve(e: TxEase): (x: number) => number; normalize(raw: unknown): TxConfig | null; normEase(raw: unknown, mono: boolean, def: string): TxEase;
+  newLayer(id: string, over?: Partial<TxLayer>): TxLayer | null; prepare(cfg: TxConfig): unknown; dirOf(cfg: TxConfig, axis: number, sign: number): { dir: [number, number]; ds: number };
+  buildShader(prep: unknown, q: unknown): string; createRenderer(canvas: HTMLCanvasElement, o?: { quality?: string; keep?: boolean; gl1?: boolean; onReady?: (h: TxHandle) => void; maxImages?: number }): TxRenderer | null;
+  controller(o: TxControllerOptions): TxController; lint(cfg: TxConfig, doc?: Document, gl1?: boolean): { ok: boolean; error: string; source: string };
+  autoQuality(win?: Window): string; focalOf(s: TxSlide): [number, number]; hexRgb(h: string): [number, number, number];
+};
+declare const mfTxFactory: (mods: Record<string, TxModule>, helpers: Record<string, string>) => TxKit;
+export default mfTxFactory;

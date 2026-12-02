@@ -1,6 +1,8 @@
 import { sampleSlideFields } from './samples';
 import { createCarousel } from './runtime';
 import type { MotionProfile } from './motion-types';
+import { normalizeTx } from './transitions';
+import type { TxConfig } from './transitions';
 
 export type Layout =
   | 'standard' | 'hero' | 'multi' | 'centered' | 'coverflow' | 'stack' | 'vertical' | 'marquee'
@@ -76,6 +78,8 @@ export type Project = {
   fx: Fx; spatial: Spatial; nav: Nav; look: Look; layers: Layers; responsive: Responsive;
   /** Motion Engine profile. Absent = the original (legacy) motion settings drive the carousel, exactly as before. */
   mo?: MotionProfile;
+  /** GPU transition (paged layouts). Absent = the layout's own CSS motion drives transitions, exactly as before. */
+  tx?: TxConfig;
 };
 
 export const LAYOUTS: Layout[] = ['standard', 'hero', 'multi', 'centered', 'coverflow', 'stack', 'vertical', 'marquee', 'spotlight', 'accordion', 'fan', 'wheel', 'deck', 'spatial'];
@@ -195,6 +199,7 @@ export function normalizeProject(raw: unknown): Project {
   const bz = Array.isArray(raw.bezier) && raw.bezier.length === 4 && raw.bezier.every((v) => typeof v === 'number' && Number.isFinite(v)) ? (raw.bezier as number[]) : d.bezier;
   const dragOn = bool(nv.drag, dnv.drag);
   const mo = normalizeMo(raw.mo);
+  const tx = normalizeTx(raw.tx);
   return {
     version: 1,
     name: str(raw.name, d.name),
@@ -297,6 +302,7 @@ export function normalizeProject(raw: unknown): Project {
       },
     },
     ...(mo ? { mo } : {}),
+    ...(tx ? { tx } : {}),
   };
 }
 

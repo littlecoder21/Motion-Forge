@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, ChevronRight, Download, Eye, Maximize2, Pause, Play, Redo2, Settings2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, Eye, Maximize2, Pause, Play, Redo2, Settings2, Sparkles, Undo2 } from 'lucide-react';
 import { CATEGORIES, subVisible, type XSub } from '@/lib/schema-motion';
 import { CarouselThemes } from '../CarouselThemes';
 import { Preview } from '../Preview';
@@ -9,6 +9,7 @@ import { MotionPresets } from '../MotionPresets';
 import { PresetLibrary } from '../PresetLibrary';
 import { SlideEditor, SlideList } from '../SlideEditor';
 import { SpatialBuilder } from '../SpatialBuilder';
+import { TransitionPanel } from '../transitions/TransitionPanel';
 import type { EditorApi } from '../editor-types';
 import { useSheet } from './useSheet';
 
@@ -51,6 +52,7 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
   // Sub-groups can be hidden by their gate (e.g. classic motion groups once the Motion Engine is on).
   const subs = cat.subs.filter((s) => subVisible(s, project));
   const isSpatialBuilder = catId === 'spatial' && subId === 'builder';
+  const isTx = catId === 'transitions';
   const sub: XSub = subs.find((s) => s.id === subId) ?? subs[0];
   const ratioFor = shell.ratio === 'auto' ? (shell.mode === 'mobile' ? '4 / 3' : '16 / 9') : shell.ratio;
   const ratioNum = useMemo(() => parseRatio(ratioFor, 16 / 9), [ratioFor]);
@@ -70,7 +72,7 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
   };
 
   const preview = <Preview project={project} playing={shell.playing} onSelect={shell.onSelect} onAuto={shell.onAuto} onPlayState={shell.setPlaying} device={shell.mode === 'mobile' ? 'Mobile' : 'Tablet'} zoom={1} grid={false} safe={false} ratio={ratioFor} fill />;
-  const nestedOpen = !isSpatialBuilder && !!nested && sub.nested;
+  const nestedOpen = !isTx && !isSpatialBuilder && !!nested && sub.nested;
 
   return <main className={`m-app ${shell.mode} ${previewOnly ? 'preview-only' : ''}`} style={{ height: shell.viewportH }}>
     <header className="m-toolbar" ref={toolbarRef}>
@@ -94,18 +96,18 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
 
     {previewOnly ? <button type="button" className="m-fab" onClick={() => setPreviewOnly(false)}><Settings2 size={16} /> Edit</button> : <section className={`m-sheet ${sheet.dragging ? 'dragging' : ''}`} style={{ height: sheet.heightPx }} aria-label="Controls">
       <div className="m-grip" role="separator" aria-orientation="horizontal" aria-label="Resize controls panel. Drag, or use arrow keys." aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(sheet.frac * 100)} tabIndex={0} {...sheet.handleProps}><i /></div>
-      <nav className="m-cats" aria-label="Control categories">{CATEGORIES.map((c) => { const Icon = c.icon; return <button type="button" key={c.id} className={c.id === catId ? 'on' : ''} aria-current={c.id === catId ? 'true' : undefined} onClick={() => pickCat(c.id)}><Icon size={18} /><span>{c.label}</span></button>; })}</nav>
-      {(subs.length > 1 || catId === 'spatial') && <nav className="m-subs" aria-label={`${cat.label} groups`}>
+      <nav className="m-cats" aria-label="Control categories">{CATEGORIES.map((c) => { const Icon = c.icon; return <button type="button" key={c.id} className={c.id === catId ? 'on' : ''} aria-current={c.id === catId ? 'true' : undefined} onClick={() => pickCat(c.id)}><Icon size={18} /><span>{c.label}</span></button>; })}<button type="button" className={isTx ? 'on' : ''} aria-current={isTx ? 'true' : undefined} onClick={() => pickCat('transitions')}><Sparkles size={18} /><span>Transitions</span></button></nav>
+      {!isTx && (subs.length > 1 || catId === 'spatial') && <nav className="m-subs" aria-label={`${cat.label} groups`}>
         {catId === 'spatial' && <button type="button" className={isSpatialBuilder ? 'on' : ''} aria-current={isSpatialBuilder ? 'true' : undefined} onClick={() => pickSub('builder')}>Builder</button>}
         {subs.map((s) => <button type="button" key={s.id} className={s.id === subId ? 'on' : ''} aria-current={s.id === subId ? 'true' : undefined} onClick={() => pickSub(s.id)}>{s.label}{s.nested ? <ChevronRight size={12} /> : null}</button>)}
       </nav>}
       <div className="m-bodywrap">
         <div className={`m-body ${nestedOpen ? 'covered' : ''}`} ref={bodyRef}>
-          {isSpatialBuilder ? <SpatialBuilder api={api} /> : sub.nested
+          {isTx ? <TransitionPanel api={api} /> : isSpatialBuilder ? <SpatialBuilder api={api} /> : sub.nested
             ? <button type="button" className="m-launcher" onClick={() => setNested(sub.id)}><span><small>{cat.label.toUpperCase()}</small><strong>{sub.label}</strong>{sub.summary ? <em>{sub.summary(project)}</em> : null}</span><ChevronRight size={18} /></button>
             : renderSub(sub)}
         </div>
-        {!isSpatialBuilder && sub.nested && <div className={`m-nested ${nestedOpen ? 'open' : ''}`} aria-hidden={!nestedOpen}>
+        {!isTx && !isSpatialBuilder && sub.nested && <div className={`m-nested ${nestedOpen ? 'open' : ''}`} aria-hidden={!nestedOpen}>
           <div className="m-nested-head"><button type="button" onClick={() => setNested(null)}><ArrowLeft size={16} /> Back</button><strong>{sub.label}</strong></div>
           <div className="m-nested-body">{nestedOpen ? renderSub(sub) : null}</div>
         </div>}

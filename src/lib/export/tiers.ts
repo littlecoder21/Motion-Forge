@@ -11,7 +11,7 @@ export const LITE_FLAG_NAMES = [
   'paged', 'nonpaged', 'layout_multi', 'layout_centered', 'layout_coverflow', 'layout_stack', 'layout_spotlight', 'layout_fan', 'layout_wheel', 'layout_deck',
   'm_fade', 'm_zoom', 'm_lift', 'm_zoomthrough', 'm_flip', 'm_tilt', 'm_depthpush', 'm_wipe', 'm_circle', 'm_blinds', 'm_blur', 'm_parallax',
   'pointer', 'wheel', 'wheel_scroll', 'wheel_swipe', 'keyboard', 'autoplay', 'progress', 'thumbs', 'dots', 'fraction', 'arrows', 'spring', 'waapi', 'responsive',
-  'images', 'accent', 'l_image', 'l_overlay', 'l_eyebrow', 'l_title', 'l_body', 'l_cta', 'l_index', 'l_copy',
+  'images', 'accent', 'gltx', 'l_image', 'l_overlay', 'l_eyebrow', 'l_title', 'l_body', 'l_cta', 'l_index', 'l_copy',
 ] as const;
 
 export function liteFlags(p: Project, f: FeatureReport, max: boolean): Record<string, boolean> {
@@ -31,6 +31,7 @@ export function liteFlags(p: Project, f: FeatureReport, max: boolean): Record<st
     l_copy: L.eyebrow || L.title || L.body || L.cta, accent: false, waapi: false,
   };
   flags.accent = flags.dots || flags.thumbs || flags.progress || flags.autoplay;
+  flags.gltx = !!(p.tx && p.tx.on && f.paged);
   // The Web Animations path only handles the motions whose card states are linear in position (see CSS_MOTIONS).
   flags.waapi = f.facts.cssOnlyMotion || (f.paged && f.motions.every((m) => CSS_MOTIONS.includes(m)) && !flags.spring && f.facts.noOvershoot);
   if (max) { flags.m_fade = flags.m_zoom = flags.m_lift = flags.m_zoomthrough = flags.m_flip = flags.m_tilt = flags.m_depthpush = flags.m_wipe = flags.m_circle = flags.m_blinds = flags.m_blur = flags.m_parallax = f.paged; }

@@ -57,6 +57,9 @@ function normalizeConfig(raw) {
     look: { cardW: num(look.cardW, 72, 30, 100), cardH: num(look.cardH, 88, 40, 100), align: pick(look.align, ['start', 'center', 'end'], 'start'), valign: pick(look.valign, ['top', 'center', 'end'], 'end'), cardBackground: text(look.cardBackground, ''), stage: text(look.stage, '#222d34'), text: text(look.text, '#f6f5ef'), cardStyle: pick(look.cardStyle, ['classic', 'frame', 'polaroid', 'glass', 'glow'], 'classic'), font: pick(look.font, ['sans', 'serif', 'mono'], 'sans'), sheen: flag(look.sheen, false), border: flag(look.border, false), grain: num(look.grain, 0, 0, 100), reflect: num(look.reflect, 0, 0, 100) },
     layers: { image: flag(layers.image, true), overlay: flag(layers.overlay, true), eyebrow: flag(layers.eyebrow, true), title: flag(layers.title, true), body: flag(layers.body, true), cta: flag(layers.cta, true), index: flag(layers.index, true) },
     responsive: { on: flag(rs.on, false), breakpoint: num(rs.breakpoint, 560, 320, 900), mobile: { layout: pick(rm.layout, FEATURES.layouts.concat(['']), ''), visible: Math.round(num(rm.visible, 0, 0, 5)), gap: num(rm.gap, -1, -1, 48), intensity: num(rm.intensity, 100, 0, 200), arrows: flag(rm.arrows, true) } },
+    //#if gltx
+    tx: isObj(c.tx) ? c.tx : null,
+    //#endif
     slides,
   };
 }
@@ -122,6 +125,35 @@ function createEngine(root, initial, hooks) {
   const easeCss = (c) => (c.ease ? 'cubic-bezier(' + c.ease.join(',') + ')' : 'linear');
   //#endif
 
+  //#if gltx
+  // ---------- GPU transitions (optional: active only when the project carries `tx` and the transition kit is present) ----------
+  const TXK = hooks.tx || (typeof mfTx !== 'undefined' ? mfTx : null);
+  let TXC = null, TXS = null, TXcur = -1;
+  const txOn = () => !!(TXC && TXC.on() && isPaged());
+  const txDrag = () => {
+    let d = false;
+    //#if pointer
+    d = d || dragging;
+    //#endif
+    //#if wheel
+    d = d || scrubbing;
+    //#endif
+    return d;
+  };
+  const txSetup = () => {
+    if (!TXK) return;
+    if (cfg.tx && cfg.tx.on) {
+      if (!TXC) TXC = TXK.controller({ doc, win, count: () => n, slide: (k) => slides[k], card: (k) => (cards[k] ? cards[k].el : null), axis: () => eff.angle || 0, center: () => Math.round(pos), size: () => [W, H], wake: () => { dirty = true; wake(); } });
+      TXC.configure(cfg.tx);
+    } else if (TXC) { TXC.end(); TXC.configure(null); }
+  };
+  const txPaged = (d, S) => {
+    const a = Math.abs(d); S.w = W; S.h = H; S.ox = originCss();
+    if (TXS && TXS.live) { if (TXcur === TXS.host) S.zi = 20; else if (TXcur === TXS.other) S.zi = 30; else S.o = 0; return; }
+    if (a >= 1) { S.o = 0; return; }
+    const inn = d * moveDir >= 0; S.zi = inn ? 30 : 20; S.o = inn ? 1 - a : 1;
+  };
+  //#endif
   // ---------- state ----------
   let cfg = normalizeConfig(initial), eff = cfg, slides = cfg.slides, n = slides.length, ease = makeEase(cfg);
   let W = 0, H = 0, destroyed = false, reduce = false, inView = true, hidden = !!doc.hidden;
@@ -286,6 +318,9 @@ function createEngine(root, initial, hooks) {
   };
   const buildCards = () => {
     cards.forEach((c) => c.el.removeEventListener('click', c.onClick));
+    //#if gltx
+    if (TXC) TXC.end();
+    //#endif
     stage.textContent = ''; cards = [];
     for (let k = 0; k < n; k++) cards.push(mkCard(k));
     lastCur = -1;
@@ -425,6 +460,9 @@ function createEngine(root, initial, hooks) {
     resolve();
     compact = !!((H && H < 280) || (W && W < 340));
     applyStatic(); prep();
+    //#if gltx
+    txSetup();
+    //#endif
     if (rebuild || !cards.length || cards.length !== n) buildCards();
     buildNav();
     //#if images
@@ -453,6 +491,9 @@ function createEngine(root, initial, hooks) {
     warmAround();
     //#endif
     if (reduce) { pos = t; tween = null; springOn = false; vel = 0; }
+    //#if gltx
+    else if (txOn()) { springOn = false; tween = { from, to: t, t0, dur: Math.max(60, TXC.duration() * (0.6 + 0.4 * Math.min(1, dist))), ease: TXC.ease }; }
+    //#endif
     //#if spring
     else if (useSpring()) { springOn = true; tween = null; vel = v0 || 0; springStart = t0; }
     //#endif
@@ -635,6 +676,9 @@ function createEngine(root, initial, hooks) {
   const cardStyle = (d, S) => {
     S.ox = originCss();
     //#if paged
+    //#if gltx
+    if (isPaged() && txOn()) { txPaged(d, S); return; }
+    //#endif
     if (isPaged()) { pagedStyle(d, S); return; }
     //#endif
     //#if nonpaged
@@ -738,10 +782,17 @@ function createEngine(root, initial, hooks) {
   const render = () => {
     if (!W || !H || !cards.length) return;
     const c0 = cur();
+    //#if gltx
+    TXS = txOn() ? TXC.frame(pos, moveDir, txDrag()) : null;
+    if (!TXS && TXC) TXC.end();
+    //#endif
     for (let i = 0; i < cards.length; i++) {
       const c = cards[i], d = wrapD(c.k - pos), a = Math.abs(d);
       //#if paged
       if (isPaged() && a >= 1) { hideCard(c); if (c.act) { c.act = false; c.el.classList.remove('is-active'); } continue; } // off-stage cards cost nothing
+      //#endif
+      //#if gltx
+      TXcur = c.k;
       //#endif
       cardStyle(d, resetS(SS));
       applyCard(c, SS, a);
@@ -1064,6 +1115,9 @@ function createEngine(root, initial, hooks) {
       destroyed = true;
       if (raf) win.cancelAnimationFrame(raf);
       raf = 0; running = false;
+      //#if gltx
+      if (TXC) TXC.destroy();
+      //#endif
       //#if autoplay
       autoGen++; if (autoTimer) win.clearTimeout(autoTimer);
       //#endif

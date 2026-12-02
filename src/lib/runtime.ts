@@ -640,6 +640,23 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     return bez(0.22, 0.75, 0.25, 1);
   };
 
+  // ---------- GPU transitions (optional: active only when the project carries `tx` and the transition kit is present) ----------
+  const TXK = hooks.tx || (typeof mfTx !== 'undefined' ? mfTx : null);
+  let TXC = null, TXS = null;
+  const txOn = () => !!(TXC && TXC.on() && isPaged());
+  const txSetup = () => {
+    if (!TXK) return;
+    if (cfg.tx && cfg.tx.on) {
+      if (!TXC) TXC = TXK.controller({ doc, win, count: () => n, slide: (k) => slides[k], card: (k) => (cards[k] ? cards[k].el : null), axis: () => eff.angle || 0, center: () => Math.round(pos), size: () => [W, H], wake: () => { dirty = true; wake(); } });
+      TXC.configure(cfg.tx);
+    } else if (TXC) { TXC.end(); TXC.configure(null); }
+  };
+  const txPaged = (k, d, S) => {
+    const a = Math.abs(d); S.w = W; S.h = H; S.ox = originCss();
+    if (TXS && TXS.live) { if (k === TXS.host) S.zi = 20; else if (k === TXS.other) S.zi = 30; else S.o = 0; return; }
+    if (a >= 1) { S.o = 0; return; }
+    const inn = d * moveDir >= 0; S.zi = inn ? 30 : 20; S.o = inn ? 1 - a : 1;
+  };
   // ---------- state ----------
   let cfg = initial, eff = initial, slides = cfg.slides, n = slides.length, ease = makeEase(cfg);
   let W = 0, H = 0, destroyed = false, reduce = false, inView = true;
@@ -677,7 +694,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
   const wrapD = (d) => (isCyc() && n > 1 ? (eff.layout === 'deck' ? mod(d + 1.2, n) - 1.2 : eff.layout === 'spatial' && (eff.spatial.formation === 'vortex' || eff.spatial.formation === 'cascade') ? mod(d + 1.5, n) - 1.5 : mod(d + n / 2, n) - n / 2) : d);
   const cur = () => (n ? mod(Math.round(pos), n) : 0);
   const tIdx = () => (n ? mod(Math.round(target), n) : 0);
-  const useSpring = () => (M ? M.spring : !!eff.fx.spring || (isPaged() && eff.motion === 'elastic'));
+  const useSpring = () => !txOn() && (M ? M.spring : !!eff.fx.spring || (isPaged() && eff.motion === 'elastic'));
   // Input switches. Configs from before touch had its own switch fall back to the old single "drag" flag.
   const mouseOn = () => eff.nav.drag !== false;
   const touchOn = () => (eff.nav.touch == null ? eff.nav.drag !== false : eff.nav.touch !== false);
@@ -779,7 +796,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     return true;
   };
   const buildCards = () => {
-    stage.textContent = ''; cards = [];
+    if (TXC) TXC.end(); stage.textContent = ''; cards = [];
     const total = eff.layout === 'marquee' ? reps : 1;
     for (let r = 0; r < total; r++) for (let k = 0; k < n; k++) cards.push(mkCard(k, r));
     lastCur = -1;
@@ -872,7 +889,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
 
   const sync = (force) => {
     const prevReps = reps, wasLayout = root.dataset.layout;
-    resolve(); applyStatic();
+    resolve(); applyStatic(); txSetup();
     const repsChanged = prep();
     const needBuild = force || repsChanged || !cards.length || wasLayout === 'marquee' !== (eff.layout === 'marquee') || cards.length !== (eff.layout === 'marquee' ? reps * n : n);
     root.dataset.layout = eff.layout;
@@ -915,7 +932,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
       springOn = true; anim = null; vel = v0 || 0; springStart = t0;
       springSF = M ? (1 + M.de * 0.5 * Math.log2(Math.max(1, dist))) * Math.sqrt(relStr) : 1;
     }
-    else { springOn = false; anim = M ? mkAnim(from, t, t0, dist, v0) : { from, to: t, t0, dur: Math.max(60, cfg.duration * (0.6 + 0.4 * Math.min(1, dist))), ease }; }
+    else { springOn = false; anim = txOn() ? { from, to: t, t0, dur: Math.max(60, TXC.duration() * (0.6 + 0.4 * Math.min(1, dist))), ease: TXC.ease } : M ? mkAnim(from, t, t0, dist, v0) : { from, to: t, t0, dur: Math.max(60, cfg.duration * (0.6 + 0.4 * Math.min(1, dist))), ease }; }
     relStr = 1;
     autoT = 0; dirty = true; wake(); updateNav();
     if (!silent) notify(tIdx(), source);
@@ -1236,7 +1253,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     const l = eff.layout, L = eff.look, I = eff.fx.intensity / 100, D = eff.fx.depth / 100, gp = eff.gap, f = geo.f;
     const cwP = L.cardW / 100, chP = L.cardH / 100, a = Math.abs(d), sg = d < 0 ? -1 : 1;
     S.ox = originCss();
-    if (isPaged()) { pagedStyle(d, S); return; }
+    if (isPaged()) { if (txOn()) txPaged(k, d, S); else pagedStyle(d, S); return; }
     if (l === 'spatial') { spatialStyle(k, d, S); return; }
     if (l === 'accordion') { S.w = accW[k]; S.h = H * chP; S.x = accX[k]; S.y = (H - S.h) / 2; S.co = clamp((accE[k] - 0.35) / 0.65, 0, 1); S.zi = 20; return; }
     if (l === 'multi') {
@@ -1316,7 +1333,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     if (c.sl) S.s *= 1 - clamp(Math.abs(s.sv) * c.sl, 0, 0.12);
   };
   const moCard = (k, d, S, t) => {
-    if (isPaged()) moPaged(d, S);
+    if (isPaged()) { if (txOn()) txPaged(k, d, S); else moPaged(d, S); }
     else { cardStyle(k, d, S, t); if (M.anyLayer) moLayers(k, d, S); }
     if (M.sec.on) moSec(d, S);
   };
@@ -1410,6 +1427,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
   const render = (t) => {
     if (!W || !H || !cards.length) return;
     const l = eff.layout, c0 = cur();
+    TXS = txOn() ? TXC.frame(pos, moveDir, dragging || scrubbing) : null; if (!TXS && TXC) TXC.end();
     // camera
     let persp = 1200, stageT = 'none';
     if (l === 'spatial') {
@@ -1739,7 +1757,7 @@ export function createCarousel(root: HTMLElement, initial: any, hooks?: any): an
     setPlaying: (v) => setPlaying(!!v, false),
     getIndex: () => cur(),
     destroy() {
-      destroyed = true; if (raf) win.cancelAnimationFrame(raf); if (wheelTimer) win.clearTimeout(wheelTimer);
+      destroyed = true; if (TXC) TXC.destroy(); if (raf) win.cancelAnimationFrame(raf); if (wheelTimer) win.clearTimeout(wheelTimer);
       root.removeEventListener('pointerdown', onDown); root.removeEventListener('pointermove', onMove); root.removeEventListener('pointerup', onUp);
       root.removeEventListener('pointercancel', onUp); root.removeEventListener('pointerenter', onEnter); root.removeEventListener('pointerleave', onLeave);
       root.removeEventListener('click', onClickCapture, true); root.removeEventListener('keydown', onKey); root.removeEventListener('wheel', onWheel);

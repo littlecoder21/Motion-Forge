@@ -1,4 +1,4 @@
-import type { Project } from '../model';
+import { isPaged, type Project } from '../model';
 import { extractAssets } from './assets';
 import { fullCss, liteCss } from './css';
 import { buildDiagnostics, reportMarkdown } from './diagnostics';
@@ -6,6 +6,7 @@ import { fullEngine, liteEngine } from './engine';
 import { htmlFile, jsFile, reactFile, readmeFile, runtimeFile, type Parts } from './formats';
 import { liteConfig, safeJson } from './runtime-config';
 import { selectPlan } from './tiers';
+import { transitionExport } from '../transitions/export';
 import type { ExportBundle, ExportFile, ExportKind, ExportOptions, SizeReport } from './types';
 import { validateProject } from './validate';
 
@@ -41,8 +42,12 @@ export function compileExport(input: Project, options: ExportOptions = {}): Expo
   const minify = !!options.minify, ratio = ratioOf(options);
   const lite = plan.runtime === 'lite';
 
-  const engine = lite ? liteEngine(plan, minify) : fullEngine(minify);
-  const css = lite ? liteCss(project, plan, ratio) : fullCss(ratio);
+  const baseEngine = lite ? liteEngine(plan, minify) : fullEngine(minify);
+  const mobileLayout = project.responsive.on ? project.responsive.mobile.layout : '';
+  const tx = transitionExport(project, lite ? !!plan.flags.gltx : isPaged(project.layout) || (!!mobileLayout && isPaged(mobileLayout)));
+  const engine = tx ? { ...baseEngine, code: tx.js + '\n' + baseEngine.code, bytes: baseEngine.bytes + tx.bytes } : baseEngine;
+  const baseCss = lite ? liteCss(project, plan, ratio) : fullCss(ratio);
+  const css = tx ? baseCss + '\n' + tx.css : baseCss;
   const config = lite ? liteConfig(project, plan) : project;
   const parts: Parts = { project, plan, css, engine: engine.code, config, ratio, minify };
 

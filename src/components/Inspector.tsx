@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Type } from 'lucide-react';
+import { ChevronDown, ChevronRight, Sparkles, Type } from 'lucide-react';
 import { CATEGORIES, subVisible } from '@/lib/schema-motion';
 import { CarouselThemes } from './CarouselThemes';
 import { ControlList } from './controls';
 import { MotionPresets } from './MotionPresets';
 import { SlideEditor } from './SlideEditor';
+import { TransitionPanel } from './transitions/TransitionPanel';
 import type { EditorApi } from './editor-types';
 
 /** Desktop right panel. Renders the same schema as the mobile sheet; sub-groups are collapsible sections instead of nested panels. */
@@ -15,13 +16,15 @@ export function Inspector({ api }: { api: EditorApi }) {
   const current = cats.find((c) => c.id === tab);
   const active = api.slides.activeSlide;
   return <>
-    <div className="inspector-head"><div><span>INSPECTOR</span><small>{tab === 'design' ? (active?.name ?? 'Slide') : current?.label}</small></div></div>
+    <div className="inspector-head"><div><span>INSPECTOR</span><small>{tab === 'design' ? (active?.name ?? 'Slide') : tab === 'transitions' ? 'GPU transitions' : current?.label}</small></div></div>
     <div className="inspector-tabs" role="tablist" aria-label="Inspector sections">
       <button type="button" role="tab" aria-selected={tab === 'design'} className={tab === 'design' ? 'active' : ''} onClick={() => setTab('design')}><Type size={13} /><span>Design</span></button>
       {cats.map((c) => { const Icon = c.icon; return <button type="button" role="tab" aria-selected={tab === c.id} key={c.id} className={tab === c.id ? 'active' : ''} onClick={() => setTab(c.id)}><Icon size={13} /><span>{c.label}</span></button>; })}
+      <button type="button" role="tab" aria-selected={tab === 'transitions'} className={tab === 'transitions' ? 'active' : ''} onClick={() => setTab('transitions')}><Sparkles size={13} /><span>Transitions</span></button>
     </div>
     <div className="inspector-content" role="tabpanel">
       {tab === 'design' && <SlideEditor api={api.slides} />}
+      {tab === 'transitions' && <TransitionPanel api={api} />}
       {current && current.subs.filter((s) => s.custom !== 'slides' && subVisible(s, api.project)).map((s) => {
         const key = `${current.id}.${s.id}`, isClosed = !!closed[key];
         return <section className="inspector-section collapsible" key={key}>

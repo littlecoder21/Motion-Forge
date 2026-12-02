@@ -57,6 +57,7 @@ export function liteConfig(p: Project, plan: ExportPlan): Record<string, unknown
   c.fx = fx; c.nav = nav; c.look = look;
   if (Object.values(L).some((v) => !v)) c.layers = L;
   if (p.responsive.on) c.responsive = p.responsive;
+  if (fl.gltx && p.tx && p.tx.on) c.tx = p.tx;
   c.slides = slides;
   return c;
 }
