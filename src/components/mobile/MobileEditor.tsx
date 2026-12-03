@@ -9,6 +9,7 @@ import { MotionPresets } from '../MotionPresets';
 import { PresetLibrary } from '../PresetLibrary';
 import { SlideEditor, SlideList } from '../SlideEditor';
 import { SpatialBuilder } from '../SpatialBuilder';
+import { StudioLauncher } from '../studio/StudioLauncher';
 import { TransitionPanel } from '../transitions/TransitionPanel';
 import type { EditorApi } from '../editor-types';
 import { useSheet } from './useSheet';
@@ -103,7 +104,7 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
       </nav>}
       <div className="m-bodywrap">
         <div className={`m-body ${nestedOpen ? 'covered' : ''}`} ref={bodyRef}>
-          {isTx ? <TransitionPanel api={api} /> : isSpatialBuilder ? <SpatialBuilder api={api} /> : sub.nested
+          {isTx ? <><StudioLauncher api={api} /><TransitionPanel api={api} /></> : isSpatialBuilder ? <SpatialBuilder api={api} /> : sub.nested
             ? <button type="button" className="m-launcher" onClick={() => setNested(sub.id)}><span><small>{cat.label.toUpperCase()}</small><strong>{sub.label}</strong>{sub.summary ? <em>{sub.summary(project)}</em> : null}</span><ChevronRight size={18} /></button>
             : renderSub(sub)}
         </div>

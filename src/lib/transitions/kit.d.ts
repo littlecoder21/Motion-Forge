@@ -7,9 +7,20 @@ export type TxLayer = {
 };
 export type TxDir = { m: 'auto' | 'left' | 'right' | 'up' | 'down' | 'custom'; ang: number; nav: 'mirror' | 'same' };
 export type TxQuality = 'auto' | 'performance' | 'balanced' | 'high';
+
+/** One keyframe: time t is the transition's progress (0..1); e eases the segment that starts at this key; h holds the value until the next key. */
+export type TxKey = { t: number; v: number | [number, number] | string; e?: TxEase; h?: 1 };
+/** Keyframes of one parameter. k is a module parameter key, or '@str' | '@o' | '@n' | '@w0' | '@w1' | '@moff' | '@mcont' for layer fields. */
+export type TxTrack = { l: string; k: string; keys: TxKey[]; loop: 'none' | 'loop' | 'pingpong'; rev: 0 | 1; dl: number; sp: number };
+export type TxLayerMeta = { lock?: 1; hue?: number; grp?: string };
+export type TxGroup = { id: string; name: string; fold?: 1 };
+export type TxMarker = { t: number; name: string };
+/** Studio-only data stored beside the transition. Exports use the tracks; the rest is editor state that survives save and load. */
+export type TxStudio = { v: 1; tracks: TxTrack[]; meta: Record<string, TxLayerMeta>; groups: TxGroup[]; markers: TxMarker[] };
+
 export type TxConfig = {
   v: 1; on: boolean; preset: string; name: string; duration: number; ease: TxEase; dir: TxDir; seed: number; edge: 'clamp' | 'mirror';
-  quality: TxQuality; text: 'fade' | 'rise' | 'cut'; layers: TxLayer[];
+  quality: TxQuality; text: 'fade' | 'rise' | 'cut'; layers: TxLayer[]; studio?: TxStudio;
 };
 export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; opts?: [number, string?][] };
 export type TxModule = { id: string; kind: 'distort' | 'chroma' | 'blur' | 'reveal' | 'color'; cat?: string; name?: string; desc?: string; deps: string[]; p: TxParam[]; glsl: string };

@@ -5,6 +5,7 @@ import { CarouselThemes } from './CarouselThemes';
 import { ControlList } from './controls';
 import { MotionPresets } from './MotionPresets';
 import { SlideEditor } from './SlideEditor';
+import { StudioLauncher } from './studio/StudioLauncher';
 import { TransitionPanel } from './transitions/TransitionPanel';
 import type { EditorApi } from './editor-types';
 
@@ -24,7 +25,7 @@ export function Inspector({ api }: { api: EditorApi }) {
     </div>
     <div className="inspector-content" role="tabpanel">
       {tab === 'design' && <SlideEditor api={api.slides} />}
-      {tab === 'transitions' && <TransitionPanel api={api} />}
+      {tab === 'transitions' && <><StudioLauncher api={api} /><TransitionPanel api={api} /></>}
       {current && current.subs.filter((s) => s.custom !== 'slides' && subVisible(s, api.project)).map((s) => {
         const key = `${current.id}.${s.id}`, isClosed = !!closed[key];
         return <section className="inspector-section collapsible" key={key}>

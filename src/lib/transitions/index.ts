@@ -1,17 +1,39 @@
 import mfTxFactory from './kit.js';
-import { HELPERS, MODULES, MODULE_LIST } from './modules.js';
-import type { TxConfig, TxKit } from './kit.js';
+import mfTxAnim from '../studio/anim.js';
+import { HELPERS, MODULES as BASE_MODULES, MODULE_LIST as BASE_MODULE_LIST } from './modules.js';
+import { STUDIO_MODULES, STUDIO_MODULE_LIST } from '../studio/modules-studio.js';
+import { cleanStudio } from '../studio/extras';
+import type { TxConfig } from './kit.js';
+import type { TxAnimKit } from '../studio/anim.js';
 
-export type { TxConfig, TxLayer, TxEase, TxKit, TxModule, TxParam, TxParamValue, TxController, TxRenderer } from './kit.js';
+export type {
+  TxConfig, TxLayer, TxEase, TxKit, TxModule, TxParam, TxParamValue, TxController, TxRenderer,
+  TxTrack, TxKey, TxStudio, TxLayerMeta, TxGroup, TxMarker,
+} from './kit.js';
+export type { TxAnimKit } from '../studio/anim.js';
 export { CATEGORIES, PRESETS, PRESET_MAP, presetConfig } from './presets.js';
 export type { TxPreset, TxControl } from './presets.js';
-export { MODULES, MODULE_LIST, HELPERS };
 
-/** The one transition kit instance the editor uses. Exports embed the same source (see export.ts). */
-export const txKit: TxKit = mfTxFactory(MODULES, HELPERS);
+/** The effect registry: the original modules plus the Studio set. Presets, the carousel runtime and exports all read this one list. */
+export const MODULE_LIST = [...BASE_MODULE_LIST, ...STUDIO_MODULE_LIST];
+export const MODULES = { ...BASE_MODULES, ...STUDIO_MODULES };
+export { HELPERS };
+
+/**
+ * The one transition kit instance the editor uses: the GPU kit plus the keyframe driver. Exports embed the same sources (see
+ * export.ts). Its `controller` applies keyframes (`config.studio.tracks`) before each frame; configs without tracks behave exactly
+ * as before.
+ */
+export const txKit: TxAnimKit = mfTxAnim(mfTxFactory(MODULES, HELPERS));
 
 /** Sanitises any value into a complete, in-range config, or undefined when there is none. Used by the project model. */
-export const normalizeTx = (raw: unknown): TxConfig | undefined => txKit.normalize(raw) ?? undefined;
+export const normalizeTx = (raw: unknown): TxConfig | undefined => {
+  const cfg = txKit.normalize(raw) ?? undefined;
+  if (!cfg) return undefined;
+  const studio = cleanStudio(txKit, (raw as { studio?: unknown }).studio, cfg);
+  if (studio) cfg.studio = studio; else delete cfg.studio;
+  return cfg;
+};
 
 /** Stylesheet for the GPU layer. It is tiny, and it is appended to the editor preview and to every export that uses transitions. */
 export const TX_CSS = `
