@@ -15,13 +15,13 @@ const banner = (p: Parts) => `MotionForge — "${comment(p.project.name)}" · ${
 const configText = (p: Parts) => safeJson(p.config, !p.minify);
 
 /** Shared by the JS embed and the HTML page: mounting, lifecycle and (optionally) style injection around an engine that defines `createCarousel`. */
-function iife(p: Parts, injectStyle: boolean): string {
+function iife(p: Parts, injectStyle: boolean, selector = '#carousel, [data-motionforge]'): string {
   const lines: string[] = [];
   lines.push(`(() => {`, `  'use strict';`);
   if (injectStyle) lines.push(`  const STYLE = \`${templateText(p.css)}\`;`);
   lines.push(`  const CONFIG = ${indent(configText(p), '  ').trimStart()};`, '');
   lines.push(indent(p.engine, '  '), '');
-  lines.push(`  const SELECTOR = '#carousel, [data-motionforge]';`, `  const mounted = new WeakMap();`);
+  lines.push(`  const SELECTOR = ${JSON.stringify(selector)};`, `  const mounted = new WeakMap();`);
   if (injectStyle) lines.push(`  const ensureStyle = () => {`, `    if (document.querySelector('style[data-motionforge]')) return;`, `    const style = document.createElement('style'); style.setAttribute('data-motionforge', ''); style.textContent = STYLE; document.head.appendChild(style);`, `  };`);
   lines.push(
     `  const resolveEl = (el) => (typeof el === 'string' ? document.querySelector(el) : el);`,
@@ -65,6 +65,15 @@ export function jsFile(p: Parts): string {
  * Every method is safe to call more than once; destroy() removes all listeners, timers and frames.
  */
 ${iife(p, true)}
+`;
+}
+
+export function integrationJsFile(p: Parts): string {
+  return `/* ${banner(p)}
+ * Website integration script. Include carousel.css separately and add an element with data-carousel.
+ * API: MotionForge.mount(el | selector) · mountAll() · destroy(el) · observe()
+ */
+${iife(p, false, '[data-carousel]')}
 `;
 }
 

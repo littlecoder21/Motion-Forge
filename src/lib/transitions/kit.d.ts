@@ -12,7 +12,8 @@ export type TxQuality = 'auto' | 'performance' | 'balanced' | 'high';
 export type TxKey = { t: number; v: number | [number, number] | string; e?: TxEase; h?: 1 };
 /** Keyframes of one parameter. k is a module parameter key, or '@str' | '@o' | '@n' | '@w0' | '@w1' | '@moff' | '@mcont' for layer fields. */
 export type TxTrack = { l: string; k: string; keys: TxKey[]; loop: 'none' | 'loop' | 'pingpong'; rev: 0 | 1; dl: number; sp: number };
-export type TxLayerMeta = { lock?: 1; hue?: number; grp?: string };
+/** Editor-only layer data: lock, colour tag (hue 0..360), group id, and the layer's node position in Graph mode (gx, gy). */
+export type TxLayerMeta = { lock?: 1; hue?: number; grp?: string; gx?: number; gy?: number };
 export type TxGroup = { id: string; name: string; fold?: 1 };
 export type TxMarker = { t: number; name: string };
 /** Studio-only data stored beside the transition. Exports use the tracks; the rest is editor state that survives save and load. */

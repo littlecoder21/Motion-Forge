@@ -21,10 +21,21 @@ type Props = { cfg: TxConfig; layer: TxLayer | undefined; p: number; commit(next
 /** Parameters of the selected layer. Every numeric, toggle, point and colour value has a keyframe diamond; select values are compile-time and have none. */
 export function StudioInspector({ cfg, layer, p, commit }: Props) {
   if (!layer) return <p className="st-empty">This transition has no layers yet. Add one from the Layers list.</p>;
-  const mod = MODULES[layer.m], locked = D.isLocked(cfg, layer.id), id = layer.id;
+  const mod = MODULES[layer.m];
+  if (!mod) return <p className="st-empty">This layer uses an unknown effect. Replace it in the Layers list.</p>;
+  const locked = D.isLocked(cfg, layer.id), id = layer.id;
   const track = (k: string) => D.trackOf(cfg, id, k);
   const keyedHere = (k: string) => !!track(k)?.keys.some((x) => Math.abs(x.t - p) < D.KEY_EPS);
-  const val = (k: string) => D.currentValue(cfg, id, k, p) as TxParamValue;
+  const val = (k: string): TxParamValue => D.currentValue(cfg, id, k, p) ?? (
+    k === '@str' ? 1 :
+    k === '@w0' ? 0 :
+    k === '@w1' ? 1 :
+    k === '@o' || k === '@n' ? 0 :
+    k === '@moff' ? 0 :
+    k === '@mcont' ? 1 :
+    mod.p.find((P) => P.k === k)?.def ??
+    0
+  );
   const edit = (k: string, v: TxParamValue) => commit(track(k) ? D.setKey(cfg, id, k, p, v).cfg : D.setValue(cfg, id, k, v), `v-${id}-${k}`);
   const toggle = (k: string) => {
     const t = track(k), i = t ? t.keys.findIndex((x) => Math.abs(x.t - p) < D.KEY_EPS) : -1;
@@ -67,8 +78,8 @@ export function StudioInspector({ cfg, layer, p, commit }: Props) {
       {row(FIELD['@str'])}{row(FIELD['@w0'])}{row(FIELD['@w1'])}
       {sel('Applies to', layer.tgt, ['both', 'out', 'in', 'result'], (v) => commit(D.patchLayer(cfg, id, { tgt: v as TxLayer['tgt'] })))}
       {mod.kind === 'reveal' && sel('Combine with layers above', layer.bl, txKit.BLENDS, (v) => commit(D.patchLayer(cfg, id, { bl: v })))}
-      {sel('Timing curve', layer.shape.t, txKit.CURVE_IDS, (v) => commit(D.patchLayer(cfg, id, { shape: txKit.normEase({ ...layer.shape, t: v }, false, 'linear') })))}
-      {mod.kind !== 'reveal' && sel('Intensity over time', layer.env.t, ['none', 'bell', 'rise', 'fall'], (v) => commit(D.patchLayer(cfg, id, { env: { ...layer.env, t: v as TxLayer['env']['t'] } })))}
+      {sel('Timing curve', layer.shape?.t ?? 'linear', txKit.CURVE_IDS, (v) => commit(D.patchLayer(cfg, id, { shape: txKit.normEase({ ...(layer.shape ?? {}), t: v }, false, 'linear') })))}
+      {mod.kind !== 'reveal' && sel('Intensity over time', layer.env?.t ?? 'none', ['none', 'bell', 'rise', 'fall'], (v) => commit(D.patchLayer(cfg, id, { env: { ...(layer.env ?? { pk: 0.5, pw: 0.35 }), t: v as TxLayer['env']['t'] } })))}
       {mod.kind !== 'reveal' && mod.kind !== 'color' && <>{row(FIELD['@o'])}{row(FIELD['@n'])}</>}
       <div className="st-row"><span className="st-lab">Play backwards</span><div className="st-ctl"><input type="checkbox" aria-label="Play backwards" checked={layer.rev} disabled={locked} onChange={(e) => commit(D.patchLayer(cfg, id, { rev: e.target.checked }))} /></div><span /></div>
     </fieldset>

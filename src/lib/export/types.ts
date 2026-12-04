@@ -67,6 +67,7 @@ export type ExportBundle = {
   plan: ExportPlan;
   diagnostics: Diagnostics;
   files: Record<ExportKind, ExportFile>;
+  embedJs: ExportFile;
   readme: ExportFile;
   /** The project as exported (validated, normalised, unsafe links removed). */
   project: import('../model').Project;

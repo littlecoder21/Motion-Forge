@@ -1,18 +1,20 @@
 /* Transition Studio. Uses the editor's CSS variables when present and falls back to neutral values. */
 .st-launch{margin-bottom:12px}
-.st-launch>button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:10px;border:1px solid var(--accent,#69daba);background:rgba(105,218,186,.08);color:var(--text,#e9eef0);text-align:left;cursor:pointer;font:inherit}
+.st-launch>button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:10px;border:1px solid var(--mf-mint,#69daba);background:rgba(105,218,186,.08);color:var(--mf-text,#e9eef0);text-align:left;cursor:pointer;font:inherit}
 .st-launch>button span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.st-launch>button small{color:var(--muted,rgba(233,238,240,.62));font-size:11.5px;line-height:1.35}
-.st-launch>button:focus-visible{outline:2px solid var(--accent,#69daba);outline-offset:2px}
+.st-launch>button small{color:var(--mf-dim,rgba(233,238,240,.62));font-size:11.5px;line-height:1.35}
+.st-launch>button:focus-visible{outline:2px solid var(--mf-mint,#69daba);outline-offset:2px}
 
-.st-root{--st-bg:var(--bg,#12171b);--st-panel:var(--panel,#1b2227);--st-line:var(--line,rgba(255,255,255,.12));--st-fg:var(--text,#e9eef0);--st-dim:var(--muted,rgba(233,238,240,.62));--st-acc:var(--accent,#69daba);--st-key:#ffc857;
-  position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;background:var(--st-bg);color:var(--st-fg);font-size:12.5px;outline:0;min-width:0}
+.st-root{--st-bg:var(--mf-bg,#12171b);--st-panel:var(--mf-panel,#1b2227);--st-line:var(--mf-line,rgba(255,255,255,.12));--st-fg:var(--mf-text,#e9eef0);--st-dim:var(--mf-dim,rgba(233,238,240,.62));--st-acc:var(--mf-mint,#69daba);--st-key:#ffc857;
+  position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;background:var(--st-bg);color:var(--st-fg);color-scheme:dark;font-size:12.5px;outline:0;min-width:0}
 .st-root *{box-sizing:border-box}
 .st-root button,.st-root select,.st-root input{font:inherit;color:inherit}
 .st-root button{cursor:pointer}
 .st-root :focus-visible{outline:2px solid var(--st-acc);outline-offset:2px}
 .st-root button:disabled,.st-root select:disabled,.st-root input:disabled{opacity:.45;cursor:default}
 .st-root select,.st-root input[type=number],.st-root input[type=search],.st-name{min-height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--st-line);background:rgba(255,255,255,.04);min-width:0}
+.st-root input[type=number]{color:var(--st-fg)}
+.st-root input[type=number]::-webkit-inner-spin-button{width:16px;height:28px;opacity:1}
 .st-root option,.st-root optgroup{background:#1b2227;color:#e9eef0}
 
 .st-top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--st-line);background:var(--st-panel);flex-wrap:wrap}

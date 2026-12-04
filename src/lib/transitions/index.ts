@@ -2,6 +2,11 @@ import mfTxFactory from './kit.js';
 import mfTxAnim from '../studio/anim.js';
 import { HELPERS, MODULES as BASE_MODULES, MODULE_LIST as BASE_MODULE_LIST } from './modules.js';
 import { STUDIO_MODULES, STUDIO_MODULE_LIST } from '../studio/modules-studio.js';
+import { STUDIO2_MODULES, STUDIO2_MODULE_LIST } from '../studio/modules-studio-2.js';
+import { STUDIO_CATEGORY, STUDIO_PRESETS } from '../studio/presets-studio.js';
+import { CATEGORIES as BASE_CATEGORIES, PRESETS as BASE_PRESETS, presetConfig as basePresetConfig } from './presets.js';
+import type { TxPreset } from './presets.js';
+import type { TxStudioPreset } from '../studio/presets-studio.js';
 import { cleanStudio } from '../studio/extras';
 import type { TxConfig } from './kit.js';
 import type { TxAnimKit } from '../studio/anim.js';
@@ -11,13 +16,20 @@ export type {
   TxTrack, TxKey, TxStudio, TxLayerMeta, TxGroup, TxMarker,
 } from './kit.js';
 export type { TxAnimKit } from '../studio/anim.js';
-export { CATEGORIES, PRESETS, PRESET_MAP, presetConfig } from './presets.js';
 export type { TxPreset, TxControl } from './presets.js';
+export type { TxStudioPreset } from '../studio/presets-studio.js';
+
+/** The preset library: the original presets plus the Studio pack (its own "Studio" category). */
+export const CATEGORIES = [...BASE_CATEGORIES, STUDIO_CATEGORY];
+export const PRESETS: TxStudioPreset[] = [...BASE_PRESETS, ...STUDIO_PRESETS];
+export const PRESET_MAP: Record<string, TxStudioPreset> = Object.fromEntries(PRESETS.map((p) => [p.id, p]));
 
 /** The effect registry: the original modules plus the Studio set. Presets, the carousel runtime and exports all read this one list. */
-export const MODULE_LIST = [...BASE_MODULE_LIST, ...STUDIO_MODULE_LIST];
-export const MODULES = { ...BASE_MODULES, ...STUDIO_MODULES };
+export const MODULE_LIST = [...BASE_MODULE_LIST, ...STUDIO_MODULE_LIST, ...STUDIO2_MODULE_LIST];
+export const MODULES = { ...BASE_MODULES, ...STUDIO_MODULES, ...STUDIO2_MODULES };
 export { HELPERS };
+/** True for effects that come with the Studio (the editor marks them in the Add list). */
+export const isStudioModule = (id: string): boolean => id in STUDIO_MODULES || id in STUDIO2_MODULES;
 
 /**
  * The one transition kit instance the editor uses: the GPU kit plus the keyframe driver. Exports embed the same sources (see
@@ -34,6 +46,20 @@ export const normalizeTx = (raw: unknown): TxConfig | undefined => {
   if (studio) cfg.studio = studio; else delete cfg.studio;
   return cfg;
 };
+
+/**
+ * Config for a preset. Original presets are built exactly as before; Studio presets (which may carry keyframes) are built here so their
+ * layers get stable ids l0, l1 ... that their `ctl` and `tracks` refer to.
+ */
+export function presetConfig(preset: TxPreset, over: Partial<TxConfig> = {}): TxConfig {
+  const sp = preset as TxStudioPreset;
+  if (!sp.studio) return basePresetConfig(preset, over);
+  const raw = {
+    on: true, preset: sp.id, name: sp.name, duration: sp.dur ?? 1000, dir: { m: sp.dir ?? 'auto' },
+    layers: sp.layers.map((l, i) => ({ id: 'l' + i, ...l })), studio: { v: 1, tracks: sp.tracks ?? [], meta: {}, groups: [], markers: [] }, ...over,
+  };
+  return normalizeTx(raw) ?? (txKit.normalize(raw) as TxConfig);
+}
 
 /** Stylesheet for the GPU layer. It is tiny, and it is appended to the editor preview and to every export that uses transitions. */
 export const TX_CSS = `

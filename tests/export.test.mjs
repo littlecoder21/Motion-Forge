@@ -12,6 +12,7 @@ import { liteConfig, easingCurve } from '../src/lib/export/runtime-config.ts';
 import { liteCss } from '../src/lib/export/css.ts';
 import { validateProject } from '../src/lib/export/validate.ts';
 import { extractAssets } from '../src/lib/export/assets.ts';
+import { buildIntegrationMarkup, integrationAttributeError, integrationDownloadName } from '../src/lib/export/integration.ts';
 import { run, makeRig, TRANSITION } from './scenarios.mjs';
 
 const project = (over = {}) => {
@@ -148,6 +149,24 @@ test('compile: deterministic output, safe embedding, React wrapper cleans up', (
   assert.equal((a.files.HTML.code.match(/<\/script>/g) || []).length, 1);
   assert.match(a.files.React.code, /'use client'/);
   assert.match(a.files.React.code, /instance\.destroy\(\)/);
+});
+test('integration: markup is a safe, configurable element and integration JS leaves CSS separate', () => {
+  const b = compileExport(project());
+  const markup = buildIntegrationMarkup('section', [
+    { name: 'id', value: 'feature "carousel"' },
+    { name: 'aria-label', value: 'Slides & stories' },
+  ]);
+  assert.equal(markup, '<section data-carousel id="feature &quot;carousel&quot;" aria-label="Slides &amp; stories">\n</section>');
+  assert.match(b.embedJs.code, /const SELECTOR = "\[data-carousel\]"/);
+  assert.doesNotMatch(b.embedJs.code, /const STYLE =/);
+  assert.match(b.files.CSS.code, /\.mf-root/);
+  assert.equal(integrationAttributeError('onclick', []), 'Event-handler attributes are not supported.');
+  assert.equal(integrationAttributeError('data-carousel', []), 'The data-carousel attribute is added automatically.');
+  assert.equal(integrationAttributeError('ID', [{ name: 'id', value: 'existing' }]), 'That attribute is already added.');
+  assert.equal(integrationDownloadName('HTML', ''), 'carousel-markup.html');
+  assert.equal(integrationDownloadName('CSS', 'theme'), 'theme.css');
+  assert.throws(() => buildIntegrationMarkup('div', [{ name: 'id', value: 'first' }, { name: 'ID', value: 'second' }]), /already added/);
+  assert.throws(() => buildIntegrationMarkup('script', []), /Unsupported HTML tag/);
 });
 test('compile: JSON export round-trips through the project parser', async () => {
   const { parseProject } = await import('../src/lib/model.ts');

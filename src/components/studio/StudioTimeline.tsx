@@ -26,9 +26,9 @@ export function StudioTimeline({ cfg, getCfg, p, layer, keySel, setKeySel, onScr
   const targets = useMemo(() => (layer ? txKit.anim.targets(layer) : []), [layer]);
   const scrubFrom = (e: ReactPointerEvent<HTMLElement>) => {
     const lane = e.currentTarget, rect = lane.getBoundingClientRect(); lane.setPointerCapture(e.pointerId);
-    const at = (x: number) => onScrub(clamp((x - rect.left) / rect.width, 0, 1));
-    at(e.clientX);
-    const move = (ev: PointerEvent) => at(ev.clientX), up = () => { lane.removeEventListener('pointermove', move); lane.removeEventListener('pointerup', up); lane.removeEventListener('pointercancel', up); };
+    const at = (x: number, alt: boolean) => { const t = clamp((x - rect.left) / rect.width, 0, 1); onScrub(alt ? t : D.snapTime(getCfg(), t)); }; // snaps to markers; Alt bypasses
+    at(e.clientX, e.altKey);
+    const move = (ev: PointerEvent) => at(ev.clientX, ev.altKey), up = () => { lane.removeEventListener('pointermove', move); lane.removeEventListener('pointerup', up); lane.removeEventListener('pointercancel', up); };
     lane.addEventListener('pointermove', move); lane.addEventListener('pointerup', up); lane.addEventListener('pointercancel', up);
   };
   const dragKey = (e: ReactPointerEvent<HTMLButtonElement>, l: string, k: string, i: number) => {
@@ -36,7 +36,7 @@ export function StudioTimeline({ cfg, getCfg, p, layer, keySel, setKeySel, onScr
     const el = e.currentTarget, rect = (el.parentElement as HTMLElement).getBoundingClientRect(); el.setPointerCapture(e.pointerId);
     let idx = i;
     const move = (ev: PointerEvent) => {
-      const r = D.patchKey(getCfg(), l, k, idx, { t: clamp((ev.clientX - rect.left) / rect.width, 0, 1) }); idx = r.index;
+      const t0 = clamp((ev.clientX - rect.left) / rect.width, 0, 1), r = D.patchKey(getCfg(), l, k, idx, { t: ev.altKey ? t0 : D.snapTime(getCfg(), t0) }); idx = r.index;
       commit(r.cfg, `kt-${l}-${k}`); setKeySel({ l, k, i: idx });
     };
     const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
@@ -66,7 +66,7 @@ export function StudioTimeline({ cfg, getCfg, p, layer, keySel, setKeySel, onScr
   return <section className="st-timeline" aria-label="Keyframes">
     <div className="st-tl-head">
       <b>Keyframes</b>
-      <span className="st-hint">Progress after the overall curve</span>
+      <span className="st-hint">Progress after the overall curve{cfg.studio?.markers.length ? ' · snaps to markers (hold Alt to bypass)' : ''}</span>
       {layer && targets.length > 0 && <label className="st-add"><Plus size={13} aria-hidden /><select value="" aria-label="Animate a value of the selected layer" onChange={(e) => { addTrack(e.target.value); e.target.value = ''; }}>
         <option value="">Animate…</option>{targets.filter(([k]) => !D.trackOf(cfg, layer.id, k)).map(([k, name]) => <option key={k} value={k}>{FIELD_LABEL[k] ?? name}</option>)}</select></label>}
     </div>

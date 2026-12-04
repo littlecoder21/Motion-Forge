@@ -34,7 +34,7 @@ function mfTxAnim(kit) {
       const name = k.slice(1), r = FIELDS[name]; if (!r) return null;
       if ((name === 'moff' || name === 'mcont') && !layer.mk) return null;
       const def = name === 'moff' ? 0 : name === 'mcont' ? 1 : name === 'w0' ? 0 : name === 'w1' ? 1 : 1;
-      const get = (l) => (name === 'w0' ? l.win[0] : name === 'w1' ? l.win[1] : name === 'moff' ? l.mk.off : name === 'mcont' ? l.mk.cont : l[name]);
+      const get = (l) => (name === 'w0' ? (Array.isArray(l.win) ? l.win[0] : 0) : name === 'w1' ? (Array.isArray(l.win) ? l.win[1] : 1) : name === 'moff' ? (l.mk?.off ?? 0) : name === 'mcont' ? (l.mk?.cont ?? 1) : (fin(l[name]) ? l[name] : def));
       const set = (l, v) => {
         if (name === 'w0') l.win[0] = Math.min(v, l.win[1] - 0.02);
         else if (name === 'w1') l.win[1] = Math.max(v, l.win[0] + 0.02);
@@ -44,8 +44,20 @@ function mfTxAnim(kit) {
     }
     const mod = kit.MODS[layer.m]; if (!mod) return null;
     const P = mod.p.find((x) => x.k === k); if (!P || P.t === 's') return null;
-    const set = P.t === 'pt' ? (l, v) => { const a = l.p[k]; a[0] = v[0]; a[1] = v[1]; } : (l, v) => { l.p[k] = v; };
-    return { t: P.t, min: P.min, max: P.max, def: P.def, get: (l) => l.p[k], set };
+    const set = P.t === 'pt' ? (l, v) => {
+      if (!Array.isArray(l.p[k])) l.p[k] = Array.isArray(P.def) ? P.def.slice() : [0, 0];
+      l.p[k][0] = v[0];
+      l.p[k][1] = v[1];
+    } : (l, v) => { l.p[k] = v; };
+    const get = (l) => {
+      if (P.t === 'pt') return Array.isArray(l.p[k]) ? l.p[k].slice() : (Array.isArray(P.def) ? P.def.slice() : [0, 0]);
+      const v = l.p[k];
+      if (P.t === 'f') return fin(v) ? v : P.def;
+      if (P.t === 'b') return v === 1 || v === true ? 1 : 0;
+      if (P.t === 'c') return hexOf(v) ?? (hexOf(P.def) || '#000000');
+      return v === undefined ? P.def : v;
+    };
+    return { t: P.t, min: P.min, max: P.max, def: P.def, get, set };
   }
   function cleanValue(T, v) {
     if (T.t === 'f') return fin(v) ? clamp(v, T.min, T.max) : null;

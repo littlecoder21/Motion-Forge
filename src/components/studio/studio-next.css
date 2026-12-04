@@ -1,0 +1,73 @@
+/* Transition Studio, part 2: modes, quick controls, mask builder, graph, groups, markers, performance. Extends studio.css (load order: after it). */
+.st-modes{display:flex;gap:4px;padding:3px;border:1px solid var(--st-line);border-radius:10px;background:rgba(255,255,255,.03);align-self:flex-start;flex-wrap:wrap}
+.st-modes button{min-height:34px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--st-dim)}
+.st-modes button[aria-selected=true]{background:var(--st-acc);color:#06201a;font-weight:600}
+
+.st-quick,.st-masks,.st-graph,.st-markers{display:flex;flex-direction:column;gap:8px;border:1px solid var(--st-line);border-radius:10px;padding:10px;background:rgba(255,255,255,.02)}
+.st-quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:18px}
+.st-quick-adv summary{min-height:34px;display:flex;align-items:center;color:var(--st-dim);cursor:pointer}
+.st-quick .st-row[title]{opacity:.7}
+
+.st-maskview{margin-left:auto;display:flex;align-items:center;gap:6px}
+.st-mask-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.st-mask-list li{border:1px solid var(--st-line);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+.st-mask-list li.on{border-color:var(--st-acc);background:rgba(105,218,186,.07)}.st-mask-list li.off .st-lname{opacity:.5}
+.st-mask-top{display:flex;align-items:center}
+.st-mask-ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 12px;align-items:center}
+.st-mask-ops label{display:flex;align-items:center;gap:6px;color:var(--st-dim);min-width:0}.st-mask-ops select,.st-mask-ops input[type=range]{flex:1;min-width:0}
+.st-mask-ops input[type=range]{accent-color:var(--st-acc);height:28px}
+.st-mask-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+.st-marker-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.st-marker-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st-mname{min-height:34px;flex:1;min-width:120px;padding:0 8px;border-radius:8px;border:1px solid var(--st-line);background:rgba(255,255,255,.04)}
+.st-marker-list label{display:flex;align-items:center;gap:6px;color:var(--st-dim)}.st-marker-list input[type=number]{width:64px}
+
+.st-graph-scroll{overflow:auto;max-height:46vh;border-radius:8px;background:#0c1013;border:1px solid var(--st-line);touch-action:pan-x pan-y}
+.st-graph svg{display:block;user-select:none}
+.st-ge{stroke:var(--st-dim);stroke-width:2;opacity:.8}.st-ge.warp{stroke:#7cc7ff}.st-ge.mask{stroke:#69daba}.st-ge.colour{stroke:#ffc857}.st-ge.wire{stroke:var(--st-key);stroke-dasharray:5 4}
+.st-gn{cursor:grab}.st-gn.term{cursor:default}.st-gn:focus-visible{outline:none}
+.st-gn rect{fill:#1b2227;stroke:var(--st-line);stroke-width:2}
+.st-gn.warp rect{stroke:rgba(124,199,255,.55)}.st-gn.mask rect{stroke:rgba(105,218,186,.55)}.st-gn.colour rect{stroke:rgba(255,200,87,.55)}.st-gn.term rect{fill:#12171b;stroke-dasharray:4 3}
+.st-gn.sel rect,.st-gn:focus-visible rect{stroke:var(--st-acc);stroke-width:3}.st-gn.off{opacity:.5}
+.st-gn-t{fill:var(--st-fg);font-size:12.5px;font-weight:600}.st-gn-s{fill:var(--st-dim);font-size:11px}
+.st-port{fill:#12171b;stroke:var(--st-dim);stroke-width:2}.st-port.out{cursor:crosshair;fill:var(--st-acc);stroke:#06201a}
+.st-graph-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--st-dim)}.st-graph-bar>span{flex:1;min-width:160px}
+.st-graph-msg{margin:0;min-height:1.4em;color:#ffb4a8;line-height:1.4}
+
+/* layer groups and colour tags (layers panel) */
+.st-groups{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.st-gchip{display:inline-flex;align-items:center;border:1px solid var(--st-line);border-radius:999px;overflow:hidden}
+.st-gchip[data-on=true]{border-color:var(--st-acc)}
+.st-gchip button{min-height:30px;border:0;background:none;padding:0 8px;display:inline-flex;align-items:center;gap:4px}
+.st-gchip small{color:var(--st-dim)}
+.st-group-edit{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px;border:1px solid var(--st-line);border-radius:8px}
+.st-group-edit input[type=text]{flex:1;min-width:100px;min-height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--st-line);background:rgba(255,255,255,.04)}
+.st-list li[data-hue]{border-left:4px solid var(--st-hue)}
+.st-layer-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--st-dim)}
+.st-layer-meta label{display:flex;align-items:center;gap:6px}.st-layer-meta select{max-width:150px}.st-layer-meta input[type=range]{width:90px;accent-color:var(--st-acc)}
+
+/* performance */
+.st-perf{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st-perf label{display:flex;align-items:center;gap:6px}
+.st-note{margin:0;padding:8px 10px;border-radius:8px;border:1px solid #b88a2e;background:rgba(255,200,87,.08);color:#ffd98a;line-height:1.45}
+.st-meta .st-perf{justify-content:flex-end}
+.st-meta .st-toggle.on{border-color:var(--st-acc);color:var(--st-acc)}
+
+/* keep the top bar readable on phones: studio.css hides these labels with font-size:0 */
+@media (max-width:860px){
+  .st-top{gap:4px;padding:3px 6px}
+  .st-top .st-name{min-height:30px;padding:0 6px}
+  .st-top .st-btn,.st-top .st-icon{min-height:30px}
+  .st-top .st-icon{min-width:30px}
+  .st-center{gap:6px;padding:6px}
+  .st-num{font-size:11px;gap:4px;flex:1 1 120px}.st-num input,.st-num select{font-size:12.5px;min-width:0;flex:1}.st-num input{width:64px;flex:0 1 64px}
+  .st-modes{align-self:stretch;flex-wrap:nowrap;gap:2px;padding:2px}
+  .st-modes button{flex:1 1 0;min-width:0;padding:0 4px;white-space:nowrap}
+  .st-quick,.st-masks,.st-graph,.st-markers,.st-timeline{display:none}
+  .st-root[data-tab=time] .st-quick,.st-root[data-tab=time] .st-masks,.st-root[data-tab=time] .st-graph,.st-root[data-tab=time] .st-markers{display:flex}
+  .st-quick-grid{grid-template-columns:1fr}
+  .st-graph-scroll{max-height:40vh}
+  .st-tabs button{min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){.st-gn,.st-ge{transition:none!important}}

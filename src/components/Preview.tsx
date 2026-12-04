@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import { X } from 'lucide-react';
 import { createCarousel } from '@/lib/runtime';
 import { RUNTIME_CSS } from '@/lib/runtime-css';
 import { TX_CSS, txKit } from '@/lib/transitions';
@@ -48,6 +49,7 @@ export function Preview({ project, playing, onSelect, onAuto, onPlayState, devic
       <div ref={host} className="mf-host" />
       {grid && <div className="mf-grid" aria-hidden="true" />}
       {safe && <div className="safe-guides" aria-hidden="true" />}
+      <button type="button" className="mf-fullscreen-close" aria-label="Exit fullscreen preview" title="Exit fullscreen preview" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); }}><X size={20} /></button>
     </div>
     <div className="canvas-caption"><span><b className="live-dot" /> LIVE PREVIEW</span><span>{Math.round(100 * zoom)}% · {device.toUpperCase()}</span></div>
   </div>;

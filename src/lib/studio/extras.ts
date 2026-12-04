@@ -33,6 +33,8 @@ export function cleanStudio(kit: TxAnimKit, raw: unknown, cfg: TxConfig): TxStud
       if (m.lock === 1 || m.lock === true) o.lock = 1;
       if (fin(m.hue)) o.hue = Math.round(clamp(m.hue, 0, 360));
       if (typeof m.grp === 'string' && groups.some((g) => g.id === m.grp)) o.grp = m.grp;
+      if (fin(m.gx)) o.gx = Math.round(clamp(m.gx, -2000, 4000));
+      if (fin(m.gy)) o.gy = Math.round(clamp(m.gy, -2000, 4000));
       if (Object.keys(o).length) meta[id] = o;
     });
   }

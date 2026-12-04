@@ -29,9 +29,15 @@
 .xp-modes::-webkit-scrollbar{display:none}
 .xp-modes button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:1px solid var(--mf-line,#272c38);border-radius:10px;background:transparent;color:var(--mf-dim,#8a91a1)}
 .xp-modes button.active{background:rgba(98,218,184,.12);border-color:rgba(98,218,184,.45);color:var(--mf-text,#dde1ea)}
+.xp-code-modes{display:flex;gap:6px;padding:12px clamp(12px,3vw,28px) 0;overflow-x:auto;scrollbar-width:none}
+.xp-code-modes::-webkit-scrollbar{display:none}
+.xp-code-modes button,.xp-integration-parts button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--mf-line,#272c38);border-radius:9px;background:transparent;color:var(--mf-dim,#8a91a1)}
+.xp-code-modes button,.xp-integration-parts button{flex:none}
+.xp-code-modes button.active,.xp-integration-parts button.active{background:rgba(98,218,184,.12);border-color:rgba(98,218,184,.45);color:var(--mf-text,#dde1ea)}
 
 /* ---- layout ---- */
 .xp-grid{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(260px,320px);gap:16px;align-items:start;padding:16px clamp(12px,3vw,28px) 24px}
+.xp-integration{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;align-items:start;padding:16px clamp(12px,3vw,28px) 24px}
 .xp-side,.xp-report{display:grid;gap:12px;min-width:0}
 .xp-code{min-width:0}
 .xp-media{padding:16px clamp(12px,3vw,28px) 28px}
@@ -81,6 +87,32 @@
 .xp .xp-toolbar button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--mf-line-2,#323847);border-radius:8px;background:var(--mf-panel,#151821)}
 .xp-pre{margin:0;padding:14px 16px;min-height:min(240px,40dvh);max-height:min(72dvh,760px);overflow:auto;white-space:pre;overflow-wrap:normal;tab-size:2;background:#0b0d12;border:1px solid var(--mf-line,#272c38);border-radius:12px;color:#c9d1e0;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
 .xp-pre code{font:inherit}
+.xp-integration-settings{align-self:start}
+.xp-integration-settings>h2{display:flex;margin-bottom:12px}
+.xp-integration-label,.xp-attribute-form label{display:grid;gap:6px;margin:10px 0;color:var(--mf-dim,#8a91a1);font-size:12px;font-weight:600}
+.xp-integration-label select,.xp-attribute-form input{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--mf-line-2,#323847);border-radius:8px;background:var(--mf-bg,#0f1117);color:var(--mf-text,#dde1ea);font:inherit}
+.xp-attribute-form{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--mf-line,#272c38)}
+.xp-attribute-form label{margin:4px 0}
+.xp-attribute-form>.zip-button{width:100%;margin-top:4px}
+.xp-attribute-error{margin:2px 0 0;color:var(--mf-amber,#ffbe77);font-size:12px}
+.xp-attribute-list{display:grid;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.xp-attribute-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid var(--mf-line,#272c38);border-radius:8px;background:var(--mf-bg,#0f1117)}
+.xp-attribute-list code,.xp-integration-hint code{color:var(--mf-mint,#62dab8);font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.xp-attribute-list button{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mf-dim,#8a91a1)}
+.xp-attribute-list button:hover{background:rgba(255,255,255,.07);color:var(--mf-text,#dde1ea)}
+.xp-integration-hint{margin:10px 0 0;color:var(--mf-dim,#8a91a1);font-size:12px;line-height:1.5}
+.xp-integration-parts{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.xp-integration-parts::-webkit-scrollbar{display:none}
+.xp-integration-actions{display:flex;gap:6px}
+.xp-integration-actions .export-button{min-height:36px;padding:0 12px}
+.xp .xp-integration-actions button.export-button{background:var(--mf-mint,#62dab8);border-color:var(--mf-mint,#62dab8);color:#08231b}
+.xp .xp-integration-actions button.export-button:hover:not(:disabled){background:var(--mf-mint-2,#8ce8cb);border-color:var(--mf-mint-2,#8ce8cb);color:#08231b}
+.xp-file-name{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 6px;margin:0 0 10px;color:var(--mf-text,#dde1ea);font-size:12px;font-weight:600}
+.xp-file-name>span:first-child{color:var(--mf-dim,#8a91a1);font-size:11.5px;font-weight:400}
+.xp-file-name-control{grid-column:1/-1;display:flex;align-items:center;min-height:40px;padding-right:10px;border:1px solid var(--mf-line-2,#323847);border-radius:8px;background:var(--mf-bg,#0f1117)}
+.xp-file-name-control input{flex:1;min-width:0;height:38px;padding:0 10px;border:0;background:transparent;color:var(--mf-text,#dde1ea);font:inherit}
+.xp-file-name-control em{color:var(--mf-dim,#8a91a1);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal}
+.xp-file-name small{grid-column:1/-1;color:var(--mf-dim,#8a91a1);font-size:11.5px;font-weight:400}
 .xp-more{display:block;width:100%;margin-top:8px;min-height:42px;border:1px dashed var(--mf-line-2,#323847);border-radius:10px;background:transparent;color:var(--mf-dim,#8a91a1)}
 .xp-error{display:flex;gap:12px;padding:16px;border:1px solid rgba(255,190,119,.5);border-radius:12px;background:rgba(255,190,119,.08)}
 .xp-error p{margin:4px 0 10px;color:var(--mf-dim,#8a91a1);word-break:break-word}
@@ -117,6 +149,7 @@
 @media (max-width:1100px){
   .xp-grid{grid-template-columns:minmax(210px,250px) minmax(0,1fr)}
   .xp-report{grid-column:1 / -1;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}
+  .xp-integration{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}
 }
 
 /* ---- phone: one column, formats in a scrolling row that never collapses, bar pinned to the bottom ---- */
@@ -125,6 +158,7 @@
   .xp-back span{display:none}
   .xp-back{padding:0 12px}
   .xp-grid{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}
+  .xp-integration{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}
   /* order on a phone: format picker, the code, then the runtime settings and report */
   .xp-side{display:contents}
   .xp-formats{order:1}

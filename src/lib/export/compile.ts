@@ -3,7 +3,7 @@ import { extractAssets } from './assets';
 import { fullCss, liteCss } from './css';
 import { buildDiagnostics, reportMarkdown } from './diagnostics';
 import { fullEngine, liteEngine } from './engine';
-import { htmlFile, jsFile, reactFile, readmeFile, runtimeFile, type Parts } from './formats';
+import { htmlFile, integrationJsFile, jsFile, reactFile, readmeFile, runtimeFile, type Parts } from './formats';
 import { liteConfig, safeJson } from './runtime-config';
 import { selectPlan } from './tiers';
 import { transitionExport } from '../transitions/export';
@@ -61,8 +61,9 @@ export function compileExport(input: Project, options: ExportOptions = {}): Expo
     React: file('React', reactFile(parts)), Runtime: file('Runtime', runtimeFile(parts)), JS: file('JS', jsFile(parts)), HTML: file('HTML', html),
     CSS: file('CSS', css), JSON: file('JSON', JSON.stringify(project, null, 2)),
   };
+  const embedJs: ExportFile = { name: 'carousel-embed.js', mime: 'text/javascript', label: 'Website integration script', code: integrationJsFile(parts) };
   const readme: ExportFile = { name: 'README.md', mime: 'text/markdown', label: 'Read me', code: readmeFile(parts, project.slides.some((s) => s.image.startsWith('data:'))) };
-  return { plan, diagnostics, files, readme, project };
+  return { plan, diagnostics, files, embedJs, readme, project };
 }
 
 /** All files of the ZIP: images are written as files and referenced by path, so the code stays small. */

@@ -1,6 +1,6 @@
 import { MODULES, normalizeTx, txKit } from '../transitions/index';
 import type { TxConfig, TxEase, TxKey, TxLayer, TxLayerMeta, TxParamValue, TxStudio, TxTrack } from '../transitions/kit.js';
-import { emptyStudio } from './extras';
+import { MAX_GROUPS, emptyStudio } from './extras';
 
 /**
  * Pure editing operations on a transition. Each takes a configuration and returns a new, normalised one; nothing mutates its input,
@@ -45,11 +45,14 @@ export function patchLayer(cfg: TxConfig, id: string, patch: Partial<Omit<TxLaye
 export function setParam(cfg: TxConfig, id: string, key: string, value: TxParamValue): TxConfig {
   const next = clone(cfg), l = next.layers.find((x) => x.id === id); if (!l) return cfg; l.p[key] = value; return finish(next);
 }
-/** Sets the base value of a module parameter or of a layer field ('@str', '@w0', '@moff' ...); keyframes are not touched. */
+/** Sets the base value of a module parameter (selects included) or of a layer field ('@str', '@w0', '@moff' ...); keyframes are not touched. */
 export function setValue(cfg: TxConfig, id: string, key: string, value: TxParamValue): TxConfig {
   const next = clone(cfg), l = next.layers.find((x) => x.id === id); if (!l) return cfg;
-  const T = txKit.anim.target(l, key); if (!T) return cfg;
-  T.set(l, value); return finish(next);
+  const T = txKit.anim.target(l, key);
+  if (T) T.set(l, value);
+  else if (MODULES[l.m]?.p.some((P) => P.k === key && P.t === 's')) l.p[key] = value; // select parameters are compile-time: they have no animation target but are editable
+  else return cfg;
+  return finish(next);
 }
 export function setMeta(cfg: TxConfig, id: string, patch: { lock?: 1 | undefined; hue?: number | undefined; grp?: string | undefined }): TxConfig {
   const next = clone(cfg), st = withStudio(next), merged: Record<string, unknown> = { ...st.meta[id], ...patch };
@@ -164,4 +167,76 @@ export function checkConfig(cfg: TxConfig): string[] {
 // ------------------------------------------------------------------ whole-transition settings
 export function patchConfig(cfg: TxConfig, patch: Partial<Pick<TxConfig, 'name' | 'duration' | 'ease' | 'dir' | 'seed' | 'edge' | 'quality' | 'text' | 'on'>>): TxConfig {
   return finish({ ...clone(cfg), ...patch });
+}
+
+// ------------------------------------------------------------------ markers: rename, move, snap
+export function renameMarker(cfg: TxConfig, index: number, name: string): TxConfig {
+  const next = clone(cfg); const m = next.studio?.markers[index]; if (!m) return cfg; m.name = name; return finish(next);
+}
+/** Moves a marker (markers stay sorted by time, so the index can change). */
+export function moveMarker(cfg: TxConfig, index: number, t: number): { cfg: TxConfig; index: number } {
+  const next = clone(cfg); const m = next.studio?.markers[index]; if (!m) return { cfg, index };
+  m.t = clamp01(t); const stamp = m.t, name = m.name, out = finish(next), ms = out.studio?.markers ?? [];
+  let best = 0; ms.forEach((x, i) => { if (x.name === name && Math.abs(x.t - stamp) <= Math.abs(ms[best].t - stamp)) best = i; });
+  return { cfg: out, index: best };
+}
+/** The nearest marker time within `tol` of t, or t itself. The editor snaps the playhead and dragged keys with it (Alt turns snapping off). */
+export function snapTime(cfg: TxConfig, t: number, tol = 0.02): number {
+  let best = t, d = tol;
+  (cfg.studio?.markers ?? []).forEach((m) => { const e = Math.abs(m.t - t); if (e <= d) { d = e; best = m.t; } });
+  return best;
+}
+
+// ------------------------------------------------------------------ groups (the layer list's folders; `meta.grp` names a group)
+export const groupOf = (cfg: TxConfig, layerId: string): string | undefined => cfg.studio?.meta[layerId]?.grp;
+export const groupMembers = (cfg: TxConfig, gid: string): string[] => cfg.layers.filter((l) => cfg.studio?.meta[l.id]?.grp === gid).map((l) => l.id);
+/** Creates a group and puts `ids` in it. `id` is optional (tests pass one). Returns an empty id when the group limit is reached. */
+export function addGroup(cfg: TxConfig, name = 'Group', ids: string[] = [], id?: string): { cfg: TxConfig; id: string } {
+  if ((cfg.studio?.groups.length ?? 0) >= MAX_GROUPS) return { cfg, id: '' };
+  const next = clone(cfg), st = withStudio(next), gid = id ?? 'g' + Math.random().toString(36).slice(2, 6);
+  if (st.groups.some((g) => g.id === gid)) return { cfg, id: '' };
+  st.groups.push({ id: gid, name: name.trim() || 'Group' });
+  ids.forEach((lid) => { if (next.layers.some((l) => l.id === lid)) st.meta[lid] = { ...st.meta[lid], grp: gid }; });
+  return { cfg: finish(next), id: gid };
+}
+export function renameGroup(cfg: TxConfig, gid: string, name: string): TxConfig {
+  const next = clone(cfg), g = next.studio?.groups.find((x) => x.id === gid); if (!g) return cfg; g.name = name; return finish(next);
+}
+/** Removes the group; its layers stay, ungrouped. */
+export function removeGroup(cfg: TxConfig, gid: string): TxConfig {
+  const next = clone(cfg); if (!next.studio) return cfg;
+  next.studio.groups = next.studio.groups.filter((g) => g.id !== gid);
+  Object.keys(next.studio.meta).forEach((id) => { const m = next.studio!.meta[id]; if (m.grp === gid) { delete m.grp; if (!Object.keys(m).length) delete next.studio!.meta[id]; } });
+  return finish(next);
+}
+export function toggleGroupFold(cfg: TxConfig, gid: string): TxConfig {
+  const next = clone(cfg), g = next.studio?.groups.find((x) => x.id === gid); if (!g) return cfg;
+  if (g.fold) delete g.fold; else g.fold = 1; return finish(next);
+}
+/** Puts a layer in a group, or takes it out when gid is undefined. */
+export function setLayerGroup(cfg: TxConfig, layerId: string, gid: string | undefined): TxConfig { return setMeta(cfg, layerId, { grp: gid }); }
+/** Shows or hides every layer of a group in one step. */
+export function setGroupVisible(cfg: TxConfig, gid: string, on: boolean): TxConfig {
+  const ids = new Set(groupMembers(cfg, gid)); if (!ids.size) return cfg;
+  const next = clone(cfg); next.layers.forEach((l) => { if (ids.has(l.id)) l.on = on; }); return finish(next);
+}
+
+// ------------------------------------------------------------------ order and graph positions
+/** Reorders the layers to follow `ids` (layers not listed keep their relative order after them). Returns the same object when nothing moves. */
+export function setOrder(cfg: TxConfig, ids: string[]): TxConfig {
+  const byId = new Map(cfg.layers.map((l) => [l.id, l] as const)), seen = new Set<string>(), out: TxLayer[] = [];
+  ids.forEach((id) => { const l = byId.get(id); if (l && !seen.has(id)) { seen.add(id); out.push(l); } });
+  cfg.layers.forEach((l) => { if (!seen.has(l.id)) out.push(l); });
+  if (out.every((l, i) => l === cfg.layers[i])) return cfg;
+  const next = clone(cfg); next.layers = out.map((l) => clone(l)); return finish(next);
+}
+/** Remembers where a layer's node sits in Graph mode (editor data only; it never affects the transition). */
+export function setNodePos(cfg: TxConfig, id: string, x: number, y: number): TxConfig {
+  if (!cfg.layers.some((l) => l.id === id)) return cfg;
+  const next = clone(cfg), st = withStudio(next); st.meta[id] = { ...st.meta[id], gx: x, gy: y }; return finish(next);
+}
+export function clearNodePositions(cfg: TxConfig): TxConfig {
+  if (!cfg.studio) return cfg; const next = clone(cfg);
+  Object.keys(next.studio!.meta).forEach((id) => { const m = next.studio!.meta[id]; delete m.gx; delete m.gy; if (!Object.keys(m).length) delete next.studio!.meta[id]; });
+  return finish(next);
 }
