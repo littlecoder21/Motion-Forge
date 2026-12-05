@@ -1,0 +1,6 @@
+/* Cost badge beside an effect's name in the Inspector (module.perf). Colours follow the editor's existing tokens when present. */
+.st-ihead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.st-perf{flex:none;font-size:10px;letter-spacing:.04em;text-transform:uppercase;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid currentColor;cursor:help;opacity:.9}
+.st-perf.light{color:#3fb97a}
+.st-perf.medium{color:#d9a441}
+.st-perf.heavy{color:#e0605a}

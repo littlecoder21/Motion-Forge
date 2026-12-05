@@ -23,8 +23,11 @@ export type TxConfig = {
   v: 1; on: boolean; preset: string; name: string; duration: number; ease: TxEase; dir: TxDir; seed: number; edge: 'clamp' | 'mirror';
   quality: TxQuality; text: 'fade' | 'rise' | 'cut'; layers: TxLayer[]; studio?: TxStudio;
 };
-export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; opts?: [number, string?][] };
-export type TxModule = { id: string; kind: 'distort' | 'chroma' | 'blur' | 'reveal' | 'color'; cat?: string; name?: string; desc?: string; deps: string[]; p: TxParam[]; glsl: string };
+/** `when` (editor only) shows a control only while another parameter matches: [key, 'in', values] or [key, '<' | '>' | '=', number]. */
+export type TxParamWhen = [string, 'in', number[]] | [string, '<' | '>' | '=', number];
+export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; when?: TxParamWhen; opts?: [number, string?][] };
+/** kind `chan` moves each colour channel independently; `perf` (editor only) is a rough cost class shown beside the effect. */
+export type TxModule = { id: string; kind: 'distort' | 'chroma' | 'chan' | 'blur' | 'reveal' | 'color'; cat?: string; name?: string; desc?: string; perf?: 'light' | 'medium' | 'heavy'; deps: string[]; p: TxParam[]; glsl: string };
 export type TxHandle = { key: string; state: 'loading' | 'ready' | 'error'; tex: WebGLTexture; w: number; h: number; used: number; pin: number; snap?: boolean };
 export type TxSlide = { image?: string; color?: string; accent?: string; focal?: string };
 export type TxFrame = { cfg: TxConfig; a: TxHandle; b: TxHandle; fa?: [number, number]; fb?: [number, number]; p: number; dir: [number, number]; ds: number };

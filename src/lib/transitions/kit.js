@@ -93,7 +93,7 @@ function mfTxFactory(MODS, HELP) {
   }
 
   // ------------------------------------------------------------------ configuration
-  const BLENDS = ['mix', 'max', 'min', 'mul', 'add', 'sub', 'screen'];
+  const BLENDS = ['mix', 'max', 'min', 'mul', 'add', 'sub', 'screen', 'diff', 'xor', 'smooth'];
   const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
   function normParam(P, v) {
     switch (P.t) {
@@ -181,12 +181,12 @@ function mfTxFactory(MODS, HELP) {
   const glT = (P) => (P.t === 'pt' ? 'vec2' : P.t === 'c' ? 'vec3' : 'float');
   const VERT = 'attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}';
   function buildShader(pr, q) {
-    const act = pr.act, hasCh = act.some((x) => x.mod.kind === 'chroma'), hasBl = act.some((x) => x.mod.kind === 'blur');
+    const act = pr.act, hasCx = act.some((x) => x.mod.kind === 'chan'), hasCh = hasCx || act.some((x) => x.mod.kind === 'chroma'), hasBl = act.some((x) => x.mod.kind === 'blur');
     const deps = { common: 1 }; act.forEach((x) => (x.mod.deps || []).forEach((d) => { deps[d] = 1; }));
     let fs = '#define Q_OCT ' + q.oct + '\n#define Q_TAPS ' + q.taps + '\n';
-    ['common', 'noise', 'fields', 'cells'].forEach((k) => { if (deps[k]) fs += HELP[k] + '\n'; });
+    ['common', 'noise', 'noise2', 'fields', 'fields2', 'cells'].forEach((k) => { if (deps[k] && HELP[k]) fs += HELP[k] + '\n'; });
     const seen = {}, un = [], dist = [], rev = [], pre = [], post = [];
-    let ch = '', bl = '', first = true;
+    let ch = '', cx = '', bl = '', first = true;
     act.forEach((x, i) => {
       const m = x.mod;
       if (!seen[m.id]) { seen[m.id] = 1; fs += m.glsl + '\n'; }
@@ -198,12 +198,16 @@ function mfTxFactory(MODS, HELP) {
       const tail = args ? ',' + args : '', P_ = 'uL' + i + 'p', A_ = 'uL' + i + 'a';
       if (m.kind === 'distort') dist.push('{vec2 d=' + m.id + '(uv,' + P_ + ',' + A_ + tail + ');dA+=d*uL' + i + 'o;dB+=d*uL' + i + 'n;}');
       else if (m.kind === 'chroma') ch += 'ch+=' + m.id + '(uv,' + P_ + ',' + A_ + tail + ');';
+      else if (m.kind === 'chan') cx += m.id + '(uv,' + P_ + ',' + A_ + tail + ',xR,xG,xB);';
       else if (m.kind === 'blur') bl += '{vec3 b=' + m.id + '(uv,' + P_ + ',' + A_ + tail + ');bA+=b*uL' + i + 'o;bB+=b*uL' + i + 'n;}';
       else if (m.kind === 'reveal') {
         let r = m.id + '(uv,' + P_ + tail + ')'; r = 'mops(' + r + ',uL' + i + 'm)';
         const b = first ? 'mix' : x.def.bl; first = false;
         const e = b === 'mix' ? 'm=mix(m,r,' + A_ + ');' : b === 'max' ? 'm=mix(m,max(m,r),' + A_ + ');' : b === 'min' ? 'm=mix(m,min(m,r),' + A_ + ');' : b === 'mul' ? 'm=mix(m,m*r,' + A_ + ');'
-          : b === 'add' ? 'm=clamp(m+r*' + A_ + ',0.,1.);' : b === 'sub' ? 'm=clamp(m-r*' + A_ + ',0.,1.);' : 'm=mix(m,1.-(1.-m)*(1.-r),' + A_ + ');';
+          : b === 'add' ? 'm=clamp(m+r*' + A_ + ',0.,1.);' : b === 'sub' ? 'm=clamp(m-r*' + A_ + ',0.,1.);'
+          : b === 'diff' ? 'm=mix(m,abs(m-r),' + A_ + ');' : b === 'xor' ? 'm=mix(m,m+r-2.*m*r,' + A_ + ');'
+          : b === 'smooth' ? 'float h=clamp(.5+2.5*(r-m),0.,1.);m=mix(m,mix(m,r,h)+.2*h*(1.-h),' + A_ + ');'
+          : 'm=mix(m,1.-(1.-m)*(1.-r),' + A_ + ');';
         rev.push('{float r=' + r + ';' + e + '}');
       } else if (m.kind === 'color') {
         const call = (v) => m.id + '(' + v + ',uv,' + P_ + ',' + A_ + ',m' + tail + ')', t = x.def.tgt;
@@ -211,13 +215,16 @@ function mfTxFactory(MODS, HELP) {
         else { if (t !== 'in') pre.push('cA=' + call('cA') + ';'); if (t !== 'out') pre.push('cB=' + call('cB') + ';'); }
       }
     });
-    const tapC = (u) => 'vec3(tap(t,cv,' + u + '+ch).r,tap(t,cv,' + u + ').g,tap(t,cv,' + u + '-ch).b)';
+    const tapC = hasCx
+      ? (u) => 'vec3(tap(t,cv,' + u + '+ch+gCR).r,tap(t,cv,' + u + '+gCG).g,tap(t,cv,' + u + '-ch+gCB).b)'
+      : (u) => 'vec3(tap(t,cv,' + u + '+ch).r,tap(t,cv,' + u + ').g,tap(t,cv,' + u + '-ch).b)';
     const plain = hasCh ? tapC('u') : 'tap(t,cv,u).rgb';
     fs += un.join('\n') + '\n';
+    if (hasCx) fs += 'vec2 gCR,gCG,gCB;\n';
     fs += hasBl
       ? 'vec3 smp(sampler2D t,vec4 cv,vec2 u,vec2 ch,vec3 bl){if(bl.z<.0005&&dot(bl.xy,bl.xy)<1e-9)return ' + plain + ';vec3 s=vec3(0.);for(int i=0;i<Q_TAPS;i++){float k=(float(i)+.5)/float(Q_TAPS);float an=float(i)*2.39996+uSeed;vec2 o=bl.xy*(k-.5)*2.+vec2(cos(an)/uAsp,sin(an))*sqrt(k)*bl.z;s+=' + (hasCh ? tapC('(u+o)') : 'tap(t,cv,u+o).rgb') + ';}return s/float(Q_TAPS);}\n'
       : 'vec3 smp(sampler2D t,vec4 cv,vec2 u,vec2 ch,vec3 bl){return ' + plain + ';}\n';
-    fs += 'void main(){vec2 uv=vUv;vec2 dA=vec2(0.),dB=vec2(0.),ch=vec2(0.);vec3 bA=vec3(0.),bB=vec3(0.);\n' + dist.join('\n') + '\n' + ch + '\n' + bl + '\nfloat m=clamp(uP,0.,1.);\n' + rev.join('\n')
+    fs += 'void main(){vec2 uv=vUv;vec2 dA=vec2(0.),dB=vec2(0.),ch=vec2(0.);vec3 bA=vec3(0.),bB=vec3(0.);\n' + dist.join('\n') + '\n' + ch + '\n' + (hasCx ? 'vec2 xR=vec2(0.),xG=vec2(0.),xB=vec2(0.);' + cx + 'gCR=xR;gCG=xG;gCB=xB;\n' : '') + bl + '\nfloat m=clamp(uP,0.,1.);\n' + rev.join('\n')
       + '\nm=clamp(m,0.,1.);\nvec3 cA=smp(uTA,uCA,uv+dA,ch,bA);vec3 cB=smp(uTB,uCB,uv+dB,ch,bB);\n' + pre.join('\n') + '\nvec3 col=mix(cA,cB,m);\n' + post.join('\n') + '\ngl_FragColor=vec4(clamp(col,0.,1.),1.);}\n';
     return fs;
   }
