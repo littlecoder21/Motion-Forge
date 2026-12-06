@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent as RKeyEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useRef, type KeyboardEvent as RKeyEvent, type PointerEvent as RPointerEvent, type ReactElement } from 'react';
 import { MODULES, type TxConfig, type TxLayer } from '@/lib/transitions';
 
 /** Which parameter holds an absolute direction (degrees, counter-clockwise from the right) for the effects that have one. */
@@ -61,7 +61,7 @@ export function StudioFieldOverlay({ aspect, ...f }: FieldProps & { aspect: numb
   };
 
   // vector grid for placed fields
-  const arrows: JSX.Element[] = [];
+  const arrows: ReactElement[] = [];
   if (f.vectors && layer && main && (layer.m === 'd_mfield' || layer.m === 'd_vortex')) {
     const c = pt(main.k), get = (k: string) => num(k);
     for (let i = 0; i < 11; i++) for (let j = 0; j < 6; j++) {

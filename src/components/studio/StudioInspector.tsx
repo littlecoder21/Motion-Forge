@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { MODULES, txKit, type TxConfig, type TxLayer, type TxParam, type TxParamValue } from '@/lib/transitions';
+import { MODULES, txKit, type TxConfig, type TxKey, type TxLayer, type TxParam, type TxParamValue } from '@/lib/transitions';
 import * as D from '@/lib/studio/doc';
 import './studio-pro.css';
 
@@ -27,6 +27,8 @@ type Pt = [number, number];
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const toStops = (v: unknown): Stop[] => (Array.isArray(v) ? (v as Stop[]).filter((s) => Array.isArray(s) && typeof s[1] === 'string') : []);
 const toPts = (v: unknown): Pt[] => (Array.isArray(v) ? (v as Pt[]).filter((s) => Array.isArray(s) && typeof s[1] === 'number') : []);
+const isPoint = (v: TxParamValue): v is Pt => Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number';
+const keyframeValue = (v: TxParamValue): TxKey['v'] | undefined => (typeof v === 'number' || typeof v === 'string' || isPoint(v) ? v : undefined);
 
 /** Up to four colour stops: a colour and a position each, with add and remove. */
 function GradientEditor({ value, disabled, label, onChange }: { value: unknown; disabled: boolean; label: string; onChange(v: Stop[]): void }) {
@@ -39,7 +41,10 @@ function GradientEditor({ value, disabled, label, onChange }: { value: unknown; 
       <input type="range" aria-label={`${label} stop ${i + 1} position`} min={0} max={1} step={0.01} value={s[0]} disabled={disabled} onChange={(e) => set(i, { at: parseFloat(e.target.value) })} />
       <button type="button" className="st-small" disabled={disabled || stops.length <= 2} aria-label={`Remove stop ${i + 1}`} onClick={() => onChange(stops.filter((_, j) => j !== i))}>×</button>
     </div>)}
-    <button type="button" className="st-small" disabled={disabled || stops.length >= 4} onClick={() => onChange([...stops, [clamp01(stops.length ? stops[stops.length - 1][0] + 0.1 : 0.5), stops.length ? stops[stops.length - 1][1] : '#ffffff']].sort((a, b) => a[0] - b[0]) as Stop[])}>Add stop</button>
+    <button type="button" className="st-small" disabled={disabled || stops.length >= 4} onClick={() => {
+      const next: Stop[] = [...stops, [clamp01(stops.length ? stops[stops.length - 1][0] + 0.1 : 0.5), stops.length ? stops[stops.length - 1][1] : '#ffffff']];
+      onChange(next.sort((a, b) => a[0] - b[0]));
+    }}>Add stop</button>
   </div>;
 }
 
@@ -82,10 +87,14 @@ export function StudioInspector({ cfg, layer, p, commit }: Props) {
     mod.p.find((P) => P.k === k)?.def ??
     0
   );
-  const edit = (k: string, v: TxParamValue) => commit(track(k) ? D.setKey(cfg, id, k, p, v).cfg : D.setValue(cfg, id, k, v), `v-${id}-${k}`);
+  const edit = (k: string, v: TxKey['v']) => commit(track(k) ? D.setKey(cfg, id, k, p, v).cfg : D.setValue(cfg, id, k, v), `v-${id}-${k}`);
   const toggle = (k: string) => {
     const t = track(k), i = t ? t.keys.findIndex((x) => Math.abs(x.t - p) < D.KEY_EPS) : -1;
-    commit(i >= 0 ? D.removeKey(cfg, id, k, i) : D.setKey(cfg, id, k, p, val(k)).cfg);
+    if (i >= 0) commit(D.removeKey(cfg, id, k, i));
+    else {
+      const value = keyframeValue(val(k));
+      if (value !== undefined) commit(D.setKey(cfg, id, k, p, value).cfg);
+    }
   };
 
   const row = (d: Desc) => {

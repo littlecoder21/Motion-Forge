@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, ChevronUp, Copy, Download, Eye, EyeOff, FolderPlus, Lock, Plus, Redo2, Save, Shuffle, Trash2, Undo2, Unlock, Upload, X } from 'lucide-react';
-import { CATEGORIES, MODULES, PRESETS, normalizeTx, presetConfig, txKit, type TxConfig, type TxParamValue } from '@/lib/transitions';
+import { CATEGORIES, MODULES, PRESETS, normalizeTx, presetConfig, txKit, type TxConfig } from '@/lib/transitions';
 import * as D from '@/lib/studio/doc';
 import { estimateCost } from '@/lib/studio/cost-api';
 import { insertComposition, loadCompositions, saveCompositions, type Composition } from '@/lib/studio/compose-api';
@@ -165,7 +165,7 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
   const editField = (key: string, v: number | [number, number]) => {
     if (!layer || locked) return;
     const tracked = !!D.trackOf(cfg, layer.id, key);
-    commit(tracked ? D.setKey(cfg, layer.id, key, p, v as TxParamValue).cfg : D.setValue(cfg, layer.id, key, v as TxParamValue), `v-${layer.id}-${key}`);
+    commit(tracked ? D.setKey(cfg, layer.id, key, p, v).cfg : D.setValue(cfg, layer.id, key, v), `v-${layer.id}-${key}`);
   };
   const addField = (x: number, y: number) => {
     const next = D.addLayer(cfg, 'd_mfield'); if (next === cfg) { api.notify(`A transition can have up to ${txKit.MAXL} layers.`); return; }
