@@ -12,8 +12,9 @@
  *                     into the live configuration. The renderer reads parameters from that configuration at draw time, so animated
  *                     parameters are plain uniform updates and never recompile a shader.
  *
- * Time is the transition's own progress p (0..1, the incoming picture's share). Select parameters are compile-time and
- * cannot be animated; every numeric, toggle, point and colour parameter can, plus the layer fields listed in FIELDS.
+ * Time is the transition's own progress p (0..1, the incoming picture's share). Select, gradient and curve parameters cannot be
+ * animated; every numeric, toggle, point and colour parameter can, plus the layer fields listed in FIELDS. Groups (studio.groups with
+ * str / w0 / w1 / env) scale and re-time their layers here too, so preview, carousel and export agree.
  */
 function mfTxAnim(kit) {
   'use strict';
@@ -43,7 +44,7 @@ function mfTxAnim(kit) {
       return { t: 'f', min: r[0], max: r[1], def, get, set };
     }
     const mod = kit.MODS[layer.m]; if (!mod) return null;
-    const P = mod.p.find((x) => x.k === k); if (!P || P.t === 's') return null;
+    const P = mod.p.find((x) => x.k === k); if (!P || P.t === 's' || P.t === 'gr' || P.t === 'cv') return null;
     const set = P.t === 'pt' ? (l, v) => {
       if (!Array.isArray(l.p[k])) l.p[k] = Array.isArray(P.def) ? P.def.slice() : [0, 0];
       l.p[k][0] = v[0];
@@ -100,18 +101,46 @@ function mfTxAnim(kit) {
     return out;
   }
 
+  const GROUP_ENV = {
+    bell: (t) => (t < 0.5 ? Math.sin(t * Math.PI) : Math.sin((1 - t) * Math.PI)),
+    rise: (t) => Math.sin(t * Math.PI / 2), fall: (t) => Math.sin((1 - t) * Math.PI / 2),
+  };
+  /**
+   * A group is a sub-timeline over its layers: `str` scales their strength, [w0, w1] squeezes their start / end windows into that range
+   * of the transition, and `env` shapes the group's intensity across the range. A plain folder (all defaults) changes nothing.
+   * Values come from the layers as they are at compile time (or from their own keyframes), so nothing compounds from frame to frame.
+   */
+  function compileGroups(studio, cfg) {
+    const out = [];
+    if (!studio || !Array.isArray(studio.groups) || !isO(studio.meta)) return out;
+    studio.groups.forEach((g) => {
+      if (!isO(g)) return;
+      const str = num(g.str, 1, 0, 2), w0 = num(g.w0, 0, 0, 0.98), w1 = Math.max(num(g.w1, 1, 0.02, 1), w0 + 0.02), env = g.env === 'bell' || g.env === 'rise' || g.env === 'fall' ? g.env : 'none';
+      if (str === 1 && w0 === 0 && w1 === 1 && env === 'none') return;
+      cfg.layers.forEach((l, i) => {
+        const m = studio.meta[l.id]; if (!m || m.grp !== g.id) return;
+        out.push({ i, str, w0, w1, env: GROUP_ENV[env] || null, bStr: fin(l.str) ? l.str : 1, bW0: l.win[0], bW1: l.win[1], tStr: false, tW0: false, tW1: false });
+      });
+    });
+    return out;
+  }
   /** Resolves clean tracks to layer indices and compiled easing curves. Cheap; redo whenever the configuration object changes. */
-  function compile(tracks, cfg) {
+  function compile(tracks, cfg, studio) {
     const list = [];
     if (!cfg) return list;
     tracks.forEach((tr) => {
       let i = cfg.layers.findIndex((l) => l.id === tr.l); if (i < 0) return;
       const T = target(cfg.layers[i], tr.k); if (!T) return;
       list.push({
-        i, T, loop: tr.loop, rev: tr.rev, dl: tr.dl, sp: tr.sp, out: T.t === 'pt' ? [0, 0] : null,
+        i, k: tr.k, T, loop: tr.loop, rev: tr.rev, dl: tr.dl, sp: tr.sp, out: T.t === 'pt' ? [0, 0] : null,
         keys: tr.keys.map((k) => ({ t: k.t, v: k.v, h: k.h === 1, c: k.e ? kit.makeCurve(k.e) : null })),
       });
     });
+    const groups = compileGroups(studio, cfg);
+    if (groups.length) {
+      groups.forEach((e) => { list.forEach((tr) => { if (tr.i !== e.i) return; if (tr.k === '@str') e.tStr = true; else if (tr.k === '@w0') e.tW0 = true; else if (tr.k === '@w1') e.tW1 = true; }); });
+      list.groups = groups;
+    }
     return list;
   }
 
@@ -150,6 +179,17 @@ function mfTxAnim(kit) {
       const tr = list[i], layer = cfg.layers[tr.i]; if (!layer) continue;
       tr.T.set(layer, sample(tr, p));
     }
+    const gs = list.groups;
+    if (gs) {
+      for (let i = 0; i < gs.length; i++) {
+        const e = gs[i], layer = cfg.layers[e.i]; if (!layer) continue;
+        const span = e.w1 - e.w0, f = e.env ? e.env(clamp((p - e.w0) / span, 0, 1)) : 1;
+        const a0 = e.tW0 ? layer.win[0] : e.bW0, a1 = e.tW1 ? layer.win[1] : e.bW1;
+        const s0 = e.w0 + a0 * span, s1 = e.w0 + a1 * span;
+        layer.win[0] = Math.min(s0, s1 - 0.02); layer.win[1] = Math.max(s1, s0 + 0.02);
+        layer.str = (e.tStr ? layer.str : e.bStr) * e.str * f;
+      }
+    }
   }
   /** Value a layer's parameter has at progress p (animated or not), for inspectors and the timeline. Does not mutate the config. */
   function valueAt(cfg, studio, layerId, k, p) {
@@ -163,7 +203,7 @@ function mfTxAnim(kit) {
   function targets(layer) {
     const res = [], mod = kit.MODS[layer.m]; if (!mod) return res;
     Object.keys(FIELDS).forEach((n) => { const T = target(layer, '@' + n); if (T) res.push(['@' + n, n, 'f', T.min, T.max]); });
-    mod.p.forEach((P) => { if (P.t !== 's') res.push([P.k, P.label || P.k, P.t, P.min, P.max]); });
+    mod.p.forEach((P) => { if (P.t !== 's' && P.t !== 'gr' && P.t !== 'cv') res.push([P.k, P.label || P.k, P.t, P.min, P.max]); });
     return res;
   }
 
@@ -175,8 +215,8 @@ function mfTxAnim(kit) {
       frame(pos, moveDir, dragging) {
         const cfg = inner.config();
         if (cfg && cfg.on && raw && raw.studio) {
-          if (seen !== cfg) { seen = cfg; list = compile(clean(raw.studio.tracks, cfg), cfg); }
-          if (list.length) {
+          if (seen !== cfg) { seen = cfg; list = compile(clean(raw.studio.tracks, cfg), cfg, raw.studio); }
+          if (list.length || list.groups) {
             const st = inner.state, q = pos - Math.floor(pos + 1e-6), nominal = clamp(moveDir >= 0 ? q : 1 - q, 0, 1);
             // after an interruption the renderer remaps progress; its last drawn value is the exact one
             apply(cfg, list, st.live && fin(st.p) ? st.p : nominal);

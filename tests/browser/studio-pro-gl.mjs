@@ -4,7 +4,9 @@
 // Needs the `playwright` package with Chromium. Without it, or without WebGL, it says so and exits 0 so CI is not blocked.
 import { writeFileSync } from 'node:fs';
 import { loadPlaywright, registry, PAGE_SETUP } from './pro-harness.mjs';
-import { PRO_PRESETS } from '../../src/lib/studio/presets-studio-3.js';
+import { PRO_PRESETS as P3 } from '../../src/lib/studio/presets-studio-3.js';
+import { PRO_PRESETS_2 } from '../../src/lib/studio/presets-studio-4.js';
+const PRO_PRESETS = [...P3, ...PRO_PRESETS_2];
 
 const pw = await loadPlaywright();
 if (!pw) { console.log('SKIP: playwright is not installed'); process.exit(0); }
@@ -51,6 +53,14 @@ const result = await page.evaluate(async ({ kitSrc, MODS, HELP, proIds, presets,
     const d = diff(draw(cfgOf([{ m: 'r_linear' }, { m: id, str: 0 }]), 0.5), baseline);
     if (d.mean > 1 || d.bad > 0.001) fail(`effect ${id} changes the picture at strength 0 (${d.mean.toFixed(2)})`);
   }
+
+  // 3b. layer timing and step curves keep the endpoints exact, and a repeating layer really repeats (a distortion at p = .25 and .75 of a 2x repeat is identical)
+  for (const extra of [{ hd: 0.2 }, { rp: 3, pp: 1 }, { rp: 2, hd: 0.1 }, { shape: { t: 'step4' } }, { shape: { t: 'step' }, rev: true }]) {
+    const cfg = cfgOf([{ m: 'r_linear' }, { m: 'd_wave', ...extra }]);
+    const e0 = diff(draw(cfg, 0), pureA), e1 = diff(draw(cfg, 1), pureB);
+    if (e0.mean > 1.5 || e1.mean > 1.5) fail('timing ' + JSON.stringify(extra) + ' broke the endpoints');
+  }
+  { const only = (p) => draw(cfgOf([{ m: 'r_fade', p: { at: 2, soft: 0 } }, { m: 'd_wave', p: { amp: 0.08 }, rp: 2 }]), p); const d = diff(only(0.25), only(0.75)); if (d.mean > 1) fail('a 2x repeat should show the same distortion at 25% and 75% (' + d.mean.toFixed(2) + ')'); }
 
   // 4. every Pro preset: compiles, is exact at both ends, produces motion in the middle, and is deterministic
   const rows = [];

@@ -1,9 +1,10 @@
 export type TxEase = { t: string; os: number; z: number; b: [number, number, number, number] };
 export type TxEnv = { t: 'none' | 'bell' | 'rise' | 'fall'; pk: number; pw: number };
-export type TxParamValue = number | string | [number, number];
+/** A number, a toggle (0 | 1), a hex colour, a point, a gradient (up to 4 [position, #hex] stops) or a curve (up to 4 [x, y] points). */
+export type TxParamValue = number | string | [number, number] | [number, string][] | [number, number][];
 export type TxLayer = {
   id: string; m: string; name: string; on: boolean; str: number; tgt: 'both' | 'out' | 'in' | 'result'; o: number; n: number; bl: string;
-  win: [number, number]; shape: TxEase; rev: boolean; env: TxEnv; mk: { inv: number; off: number; cont: number } | null; p: Record<string, TxParamValue>;
+  win: [number, number]; shape: TxEase; rev: boolean; env: TxEnv; hd?: number; rp?: number; pp?: 0 | 1; mk: { inv: number; off: number; cont: number } | null; p: Record<string, TxParamValue>;
 };
 export type TxDir = { m: 'auto' | 'left' | 'right' | 'up' | 'down' | 'custom'; ang: number; nav: 'mirror' | 'same' };
 export type TxQuality = 'auto' | 'performance' | 'balanced' | 'high';
@@ -14,7 +15,8 @@ export type TxKey = { t: number; v: number | [number, number] | string; e?: TxEa
 export type TxTrack = { l: string; k: string; keys: TxKey[]; loop: 'none' | 'loop' | 'pingpong'; rev: 0 | 1; dl: number; sp: number };
 /** Editor-only layer data: lock, colour tag (hue 0..360), group id, and the layer's node position in Graph mode (gx, gy). */
 export type TxLayerMeta = { lock?: 1; hue?: number; grp?: string; gx?: number; gy?: number };
-export type TxGroup = { id: string; name: string; fold?: 1 };
+/** A folder of layers. str, w0, w1 and env make it a sub-timeline: its layers' strength is scaled, their windows are squeezed into [w0, w1], and env shapes the group's intensity over that range. */
+export type TxGroup = { id: string; name: string; fold?: 1; str?: number; w0?: number; w1?: number; env?: 'bell' | 'rise' | 'fall' };
 export type TxMarker = { t: number; name: string };
 /** Studio-only data stored beside the transition. Exports use the tracks; the rest is editor state that survives save and load. */
 export type TxStudio = { v: 1; tracks: TxTrack[]; meta: Record<string, TxLayerMeta>; groups: TxGroup[]; markers: TxMarker[] };
@@ -25,7 +27,7 @@ export type TxConfig = {
 };
 /** `when` (editor only) shows a control only while another parameter matches: [key, 'in', values] or [key, '<' | '>' | '=', number]. */
 export type TxParamWhen = [string, 'in', number[]] | [string, '<' | '>' | '=', number];
-export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; when?: TxParamWhen; opts?: [number, string?][] };
+export type TxParam = { k: string; t: 'f' | 'b' | 's' | 'pt' | 'c' | 'gr' | 'cv'; label?: string; def: number | string | [number, number]; min?: number; max?: number; step?: number; u?: string; adv?: boolean; when?: TxParamWhen; opts?: [number, string?][] };
 /** kind `chan` moves each colour channel independently; `perf` (editor only) is a rough cost class shown beside the effect. */
 export type TxModule = { id: string; kind: 'distort' | 'chroma' | 'chan' | 'blur' | 'reveal' | 'color'; cat?: string; name?: string; desc?: string; perf?: 'light' | 'medium' | 'heavy'; deps: string[]; p: TxParam[]; glsl: string };
 export type TxHandle = { key: string; state: 'loading' | 'ready' | 'error'; tex: WebGLTexture; w: number; h: number; used: number; pin: number; snap?: boolean };
@@ -46,7 +48,7 @@ export type TxController = {
 };
 export type TxKit = {
   version: number; MODS: Record<string, TxModule>; MAXL: number; CURVE_IDS: string[]; MONO: Set<string>; BLENDS: string[]; QUALITY: Record<string, unknown>;
-  makeCurve(e: TxEase): (x: number) => number; normalize(raw: unknown): TxConfig | null; normEase(raw: unknown, mono: boolean, def: string): TxEase;
+  makeCurve(e: TxEase): (x: number) => number; layerTime(l: Pick<TxLayer, 'win' | 'hd' | 'rp' | 'pp' | 'rev'>, p: number): number; normalize(raw: unknown): TxConfig | null; normEase(raw: unknown, mono: boolean, def: string): TxEase;
   newLayer(id: string, over?: Partial<TxLayer>): TxLayer | null; prepare(cfg: TxConfig): unknown; dirOf(cfg: TxConfig, axis: number, sign: number): { dir: [number, number]; ds: number };
   buildShader(prep: unknown, q: unknown): string; createRenderer(canvas: HTMLCanvasElement, o?: { quality?: string; keep?: boolean; gl1?: boolean; onReady?: (h: TxHandle) => void; maxImages?: number }): TxRenderer | null;
   controller(o: TxControllerOptions): TxController; lint(cfg: TxConfig, doc?: Document, gl1?: boolean): { ok: boolean; error: string; source: string };

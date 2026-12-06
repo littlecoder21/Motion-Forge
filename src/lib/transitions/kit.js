@@ -46,6 +46,7 @@ function mfTxFactory(MODS, HELP) {
   const CURVE_IDS = ['linear', 'ease', 'easeIn', 'easeOut', 'easeInOut', 'smooth', 'smoother'];
   FAMS.forEach((f) => CURVE_IDS.push(f + 'In', f + 'Out', f + 'InOut'));
   CURVE_IDS.push('spring', 'bezier');
+  [2, 3, 4, 6, 8, 12].forEach((n) => CURVE_IDS.push(n === 2 ? 'step' : 'step' + n));
   const MONO = new Set(['linear', 'ease', 'easeIn', 'easeOut', 'easeInOut', 'smooth', 'smoother', 'bezier']);
   MONO_FAM.forEach((f) => ['In', 'Out', 'InOut'].forEach((s) => MONO.add(f + s)));
   const springFn = (z) => {
@@ -70,6 +71,7 @@ function mfTxFactory(MODS, HELP) {
     else if (t === 'smoother') fn = (x) => x * x * x * (x * (x * 6 - 15) + 10);
     else if (t === 'spring') fn = springFn(sp.z);
     else if (t === 'bezier') fn = bezierFn(sp.b[0], sp.b[1], sp.b[2], sp.b[3]);
+    else if (/^step\d*$/.test(t)) { const n = t === 'step' ? 2 : parseInt(t.slice(4), 10); fn = (x) => Math.min(1, Math.floor(x * n) / (n - 1)); }
     else {
       const m = /^([a-z]+)(InOut|In|Out)$/.exec(t), o = OUT[m[1]], os = sp.os;
       const out = (x) => o(x, os);
@@ -95,6 +97,9 @@ function mfTxFactory(MODS, HELP) {
   // ------------------------------------------------------------------ configuration
   const BLENDS = ['mix', 'max', 'min', 'mul', 'add', 'sub', 'screen', 'diff', 'xor', 'smooth'];
   const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+  const isHex = (s) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
+  const stopsOf = (v) => (Array.isArray(v) ? v.filter((q) => Array.isArray(q) && fin(q[0]) && isHex(q[1])).slice(0, 4).map((q) => [clamp(q[0], 0, 1), q[1].toLowerCase()]).sort((a, b) => a[0] - b[0]) : []);
+  const curveOf = (v) => (Array.isArray(v) ? v.filter((q) => Array.isArray(q) && fin(q[0]) && fin(q[1])).slice(0, 4).map((q) => [clamp(q[0], 0, 1), clamp(q[1], 0, 1)]).sort((a, b) => a[0] - b[0]) : []);
   function normParam(P, v) {
     switch (P.t) {
       case 'f': return num(v, P.def, P.min, P.max);
@@ -102,6 +107,8 @@ function mfTxFactory(MODS, HELP) {
       case 's': return P.opts.some((o) => o[0] === v) ? v : P.def;
       case 'pt': return Array.isArray(v) && v.length >= 2 ? [num(v[0], P.def[0], P.min, P.max), num(v[1], P.def[1], P.min, P.max)] : P.def.slice();
       case 'c': return hex(v, P.def);
+      case 'gr': { const g = stopsOf(v); return g.length >= 2 ? g : stopsOf(P.def); }
+      case 'cv': { const g = curveOf(v); return g.length >= 2 ? g : curveOf(P.def); }
       default: return P.def;
     }
   }
@@ -113,6 +120,7 @@ function mfTxFactory(MODS, HELP) {
     const w0 = num(r.win && r.win[0], 0, 0, 0.98), w1 = num(r.win && r.win[1], 1, 0.02, 1);
     const e = isO(r.env) ? r.env : {};
     const isMask = mod.kind === 'reveal';
+    const hd = num(r.hd, 0, 0, 0.45), rpt = isMask ? 1 : Math.round(num(r.rp, 1, 1, 8));
     return {
       id: str(r.id, 'l' + i, 24), m: mod.id, name: str(r.name, mod.name, 40), on: r.on !== false,
       str: num(r.str, 1, 0, 3), tgt: oneOf(r.tgt, ['both', 'out', 'in', 'result'], mod.kind === 'color' ? 'result' : 'both'),
@@ -120,6 +128,7 @@ function mfTxFactory(MODS, HELP) {
       win: [Math.min(w0, w1 - 0.02), w1], shape: normEase(r.shape, false, 'linear'), rev: r.rev === true,
       env: { t: oneOf(e.t, ['none', 'bell', 'rise', 'fall'], isMask ? 'none' : mod.kind === 'color' ? 'bell' : 'bell'), pk: num(e.pk, 0.5, 0.05, 0.95), pw: num(e.pw, 1, 0.3, 4) },
       mk: isMask ? { inv: r.mk && r.mk.inv ? 1 : 0, off: num(r.mk && r.mk.off, 0, -1, 1), cont: num(r.mk && r.mk.cont, 1, 0.2, 6) } : null,
+      ...(hd ? { hd } : null), ...(rpt > 1 ? { rp: rpt, pp: r.pp === true || r.pp === 1 ? 1 : 0 } : null),
       p,
     };
   }
@@ -135,11 +144,32 @@ function mfTxFactory(MODS, HELP) {
       layers: (Array.isArray(raw.layers) ? raw.layers : []).slice(0, MAXL).map(normLayer).filter(Boolean),
     };
   }
+  /**
+   * A layer's own time (0..1) at global progress p: its start / end window, then hold (rest at both ends), then repeat (optionally
+   * ping-pong), then reverse. Masks never repeat, so they always end fully revealed. The curve and the envelope are applied to this.
+   */
+  function layerTime(d, p) {
+    let u = clamp((p - d.win[0]) / (d.win[1] - d.win[0]), 0, 1);
+    if (d.hd) u = clamp((u - d.hd) / (1 - 2 * d.hd), 0, 1);
+    if (d.rp > 1) { const v = u * d.rp, c = Math.min(Math.floor(v), d.rp - 1), f = v - c; u = d.pp && c % 2 ? 1 - f : f; }
+    return d.rev ? 1 - u : u;
+  }
   /** Fresh layer for a module with default parameters (used by the composer). */
   function newLayer(id, over) {
     const mod = MODS[id]; if (!mod) return null;
     const p = {}; mod.p.forEach((P) => { p[P.k] = Array.isArray(P.def) ? P.def.slice() : P.def; });
     return normLayer(Object.assign({ m: id, p, id: 'l' + Math.random().toString(36).slice(2, 7) }, over || {}), 0);
+  }
+  /** Column-major mat4 for a gradient (r, g, b, position per stop) or a curve (x, y per point); short lists repeat their last entry at 1. Cached per value. */
+  const mats = new WeakMap();
+  function matOf(P, v) {
+    let m = mats.get(v); if (m) return m;
+    m = new Float32Array(16); const n = v.length;
+    for (let i = 0; i < 4; i++) {
+      const q = v[Math.min(i, n - 1)], at = i < n ? q[0] : 1;
+      if (P.t === 'gr') { const c = hexRgb(q[1]); m[i * 4] = c[0]; m[i * 4 + 1] = c[1]; m[i * 4 + 2] = c[2]; m[i * 4 + 3] = at; } else { m[i * 4] = at; m[i * 4 + 1] = q[1]; }
+    }
+    mats.set(v, m); return m;
   }
   const hexRgb = (h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; };
   const lit = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
@@ -178,13 +208,13 @@ function mfTxFactory(MODS, HELP) {
     } catch (e) { /* default below */ }
     return 'balanced';
   }
-  const glT = (P) => (P.t === 'pt' ? 'vec2' : P.t === 'c' ? 'vec3' : 'float');
+  const glT = (P) => (P.t === 'pt' ? 'vec2' : P.t === 'c' ? 'vec3' : P.t === 'gr' || P.t === 'cv' ? 'mat4' : 'float');
   const VERT = 'attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}';
   function buildShader(pr, q) {
     const act = pr.act, hasCx = act.some((x) => x.mod.kind === 'chan'), hasCh = hasCx || act.some((x) => x.mod.kind === 'chroma'), hasBl = act.some((x) => x.mod.kind === 'blur');
     const deps = { common: 1 }; act.forEach((x) => (x.mod.deps || []).forEach((d) => { deps[d] = 1; }));
     let fs = '#define Q_OCT ' + q.oct + '\n#define Q_TAPS ' + q.taps + '\n';
-    ['common', 'noise', 'noise2', 'fields', 'fields2', 'cells'].forEach((k) => { if (deps[k] && HELP[k]) fs += HELP[k] + '\n'; });
+    ['common', 'noise', 'noise2', 'fields', 'fields2', 'cells', 'ramp'].forEach((k) => { if (deps[k] && HELP[k]) fs += HELP[k] + '\n'; });
     const seen = {}, un = [], dist = [], rev = [], pre = [], post = [];
     let ch = '', cx = '', bl = '', first = true;
     act.forEach((x, i) => {
@@ -332,15 +362,14 @@ function mfTxFactory(MODS, HELP) {
       gl.uniform2f(U(e, 'uDir'), fr.dir[0], fr.dir[1]); gl.uniform1f(U(e, 'uDS'), fr.ds); gl.uniform1f(U(e, 'uP'), fr.p);
       gl.uniform1f(U(e, 'uEdge'), fr.cfg.edge === 'mirror' ? 1 : 0);
       pr.act.forEach((x, i) => {
-        const d = x.def, w0 = d.win[0], w1 = d.win[1];
-        let t = clamp((fr.p - w0) / (w1 - w0), 0, 1); if (d.rev) t = 1 - t;
+        const d = x.def, t = layerTime(d, fr.p);
         gl.uniform1f(U(e, 'uL' + i + 'p'), x.curve(t)); gl.uniform1f(U(e, 'uL' + i + 'a'), d.str * x.env(t));
         gl.uniform1f(U(e, 'uL' + i + 'o'), d.o); gl.uniform1f(U(e, 'uL' + i + 'n'), d.n);
         const mk = d.mk; gl.uniform3f(U(e, 'uL' + i + 'm'), mk ? mk.inv : 0, mk ? mk.off : 0, mk ? mk.cont : 1);
         x.mod.p.forEach((P) => {
           if (P.t === 's') return;
           const v = d.p[P.k], loc = U(e, 'uL' + i + '_' + P.k);
-          if (P.t === 'pt') gl.uniform2f(loc, v[0], v[1]); else if (P.t === 'c') { const c = hexRgb(v); gl.uniform3f(loc, c[0], c[1], c[2]); } else gl.uniform1f(loc, v);
+          if (P.t === 'pt') gl.uniform2f(loc, v[0], v[1]); else if (P.t === 'c') { const c = hexRgb(v); gl.uniform3f(loc, c[0], c[1], c[2]); } else if (P.t === 'gr' || P.t === 'cv') gl.uniformMatrix4fv(loc, false, matOf(P, v)); else gl.uniform1f(loc, v);
         });
       });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -518,7 +547,7 @@ function mfTxFactory(MODS, HELP) {
     const ok = r.prime(cfg), res = { ok, error: ok ? '' : r.error, source: r.source(cfg) }; r.dispose(); return res;
   }
   return {
-    version: 1, MODS, MAXL, CURVE_IDS, MONO, BLENDS, QUALITY, makeCurve, normalize, normEase, newLayer, prepare, dirOf, buildShader, createRenderer, controller, lint, autoQuality, focalOf, hexRgb,
+    version: 1, MODS, MAXL, CURVE_IDS, MONO, BLENDS, QUALITY, makeCurve, layerTime, normalize, normEase, newLayer, prepare, dirOf, buildShader, createRenderer, controller, lint, autoQuality, focalOf, hexRgb,
   };
 }
 export default mfTxFactory;

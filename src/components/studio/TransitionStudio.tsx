@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, ChevronUp, Copy, Download, Eye, EyeOff, FolderPlus, Lock, Plus, Redo2, Save, Shuffle, Trash2, Undo2, Unlock, Upload, X } from 'lucide-react';
-import { CATEGORIES, MODULE_LIST, MODULES, PRESETS, isStudioModule, normalizeTx, presetConfig, txKit, type TxConfig } from '@/lib/transitions';
+import { CATEGORIES, MODULES, PRESETS, normalizeTx, presetConfig, txKit, type TxConfig, type TxParamValue } from '@/lib/transitions';
 import * as D from '@/lib/studio/doc';
+import { estimateCost } from '@/lib/studio/cost-api';
+import { insertComposition, loadCompositions, saveCompositions, type Composition } from '@/lib/studio/compose-api';
 import { QUALITY_NAMES, addSample, budgetNote, fitCost, predictMs, type QualityName, type Sample } from '@/lib/studio/calibrate';
 import { createHistory } from '@/lib/studio/history';
 import { loadLibrary, parseFile, saveLibrary, toFile, type LibraryItem } from '@/lib/studio/library';
 import type { EditorApi } from '../editor-types';
+import { StudioEffectPicker } from './StudioEffectPicker';
 import { StudioGraph } from './StudioGraph';
+import { StudioGroupPanel } from './StudioGroupPanel';
 import { StudioInspector } from './StudioInspector';
 import { StudioMarkers } from './StudioMarkers';
 import { StudioMasks } from './StudioMasks';
@@ -17,10 +21,11 @@ import { StudioTimeline, type KeySel } from './StudioTimeline';
 import './studio.css';
 import './studio-next.css';
 
-const KIND: Record<string, string> = { reveal: 'Mask', distort: 'Warp', chroma: 'Colour split', blur: 'Blur', color: 'Colour' };
+const KIND: Record<string, string> = { reveal: 'Mask', distort: 'Warp', chroma: 'Colour split', chan: 'Colour split', blur: 'Blur', color: 'Colour' };
 const MODES = [['timeline', 'Timeline'], ['quick', 'Quick'], ['masks', 'Masks'], ['graph', 'Graph']] as const;
 type Mode = (typeof MODES)[number][0];
-const SAMPLE_KEY = 'mf.studio.gpu.v1';
+// v2: the cost estimate now counts noise octaves and texture reads per effect, so frames measured with the old scale must not be mixed in
+const SAMPLE_KEY = 'mf.studio.gpu.v2';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'transition';
 const loadSamples = (): Sample[] => { try { const v = JSON.parse(window.localStorage.getItem(SAMPLE_KEY) || '[]'); return (Array.isArray(v) ? v : []).reduce<Sample[]>((l, s) => addSample(l, s as Sample), []); } catch { return []; } };
 const media = (q: string) => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(q).matches : false);
@@ -45,22 +50,24 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
   const layer = cfg.layers.find((l) => l.id === selId) ?? cfg.layers[0];
   const [keySel, setKeySel] = useState<KeySel>(null);
   const [p, setP] = useState(0.5), [dir, setDir] = useState<1 | -1>(1), [playing, setPlaying] = useState(false), [loop, setLoop] = useState(!reduce), [fps, setFps] = useState(0);
+  const [speed, setSpeed] = useState(1), speedRef = useRef(1); speedRef.current = speed;
   const [solo, setSolo] = useState<string | null>(null), [soloGroup, setSoloGroup] = useState<string | null>(null), [groupSel, setGroupSel] = useState('');
   const [tab, setTab] = useState<'layers' | 'edit' | 'time'>('layers'), [mode, setMode] = useState<Mode>('timeline'), [maskView, setMaskView] = useState(false);
-  const [adding, setAdding] = useState(false), [query, setQuery] = useState(''), [lib, setLib] = useState<LibraryItem[]>(() => loadLibrary()), [fileOpen, setFileOpen] = useState(false);
+  const [adding, setAdding] = useState(false), [lib, setLib] = useState<LibraryItem[]>(() => loadLibrary()), [fileOpen, setFileOpen] = useState(false);
+  const [comps, setComps] = useState<Composition[]>(() => loadCompositions());
   const [quality, setQuality] = useState<QualityName>(() => { const q = txKit.autoQuality(typeof window !== 'undefined' ? window : undefined); return (QUALITY_NAMES as readonly string[]).includes(q) ? (q as QualityName) : 'balanced'; });
   const [autoRes, setAutoRes] = useState(true), [gpuMs, setGpuMs] = useState(0), [samples, setSamples] = useState<Sample[]>(loadSamples);
   const varSeed = useRef(1), tRef = useRef(0.5), root = useRef<HTMLDivElement>(null), fileIn = useRef<HTMLInputElement>(null);
 
-  // Preview configuration: normalised from the document, with keyframes compiled against it and solo (a layer, else a group) applied.
+  // Preview configuration: normalised from the document, with keyframes and group timing compiled against it and solo (a layer, else a group) applied.
   const { live, list } = useMemo(() => {
     const l = txKit.normalize(cfg) as TxConfig; l.on = true;
-    const tracks = txKit.anim.compile(txKit.anim.clean(cfg.studio?.tracks, l), l);
+    const tracks = txKit.anim.compile(txKit.anim.clean(cfg.studio?.tracks, l), l, cfg.studio);
     if (solo) l.layers.forEach((x) => { if (x.id !== solo) x.on = false; });
     else if (soloGroup) l.layers.forEach((x) => { if (D.groupOf(cfg, x.id) !== soloGroup) x.on = false; });
     return { live: l, list: tracks };
   }, [cfg, solo, soloGroup]);
-  const cost = useMemo(() => D.estimateCost(cfg, quality), [cfg, quality]);
+  const cost = useMemo(() => estimateCost(cfg, quality), [cfg, quality]);
   const fit = useMemo(() => fitCost(samples), [samples]), predicted = predictMs(cost.score, fit);
   const perfNote = budgetNote({ level: cost.level, mobile, ms: gpuMs || predicted });
   const issues = useMemo(() => D.checkConfig(cfg), [cfg]);
@@ -83,7 +90,7 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
       if (wrap) { wrap = false; tRef.current = 0; }
       if (last) { acc += now - last; n++; if (n === 20) { setFps(Math.round(1000 / (acc / n))); acc = 0; n = 0; } }
       const dt = last ? Math.min(now - last, 64) : 16; last = now;
-      tRef.current = Math.min(1, tRef.current + dt / cfgRef.current.duration);
+      tRef.current = Math.min(1, tRef.current + (dt * speedRef.current) / cfgRef.current.duration);
       setP(txKit.makeCurve(cfgRef.current.ease)(tRef.current));
       if (tRef.current >= 1) { if (!loop) { setPlaying(false); return; } holdUntil = now + 450; wrap = true; }
       raf = requestAnimationFrame(tick);
@@ -92,6 +99,7 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
     return () => cancelAnimationFrame(raf);
   }, [playing, loop]);
   const scrub = (v: number) => { setPlaying(false); setFps(0); tRef.current = v; setP(v); };
+  const step = (d: 1 | -1) => scrub(Math.min(1, Math.max(0, Math.round((p + (d * 1000) / 60 / cfg.duration) * 10000) / 10000)));
   const play = (d: 1 | -1) => { setDir(d); tRef.current = 0; setP(0); setPlaying(true); };
   const toggle = () => { if (playing) { setPlaying(false); setFps(0); } else if (p >= 0.999) play(dir); else { tRef.current = p; setPlaying(true); } };
 
@@ -141,14 +149,33 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
   const saveToLibrary = () => { const next = [{ id: Date.now().toString(36), name: cfg.name, cfg, at: Date.now() }, ...lib]; setLib(next); if (!saveLibrary(next)) api.notify('Could not save to this browser\'s storage.'); };
   const dropFromLibrary = (id: string) => { const next = lib.filter((x) => x.id !== id); setLib(next); saveLibrary(next); };
 
-  const modules = useMemo(() => {
-    const q = query.trim().toLowerCase(), groups = new Map<string, typeof MODULE_LIST>();
-    MODULE_LIST.filter((m) => !q || `${m.name} ${m.desc} ${m.cat} ${KIND[m.kind]}`.toLowerCase().includes(q)).forEach((m) => { const g = KIND[m.kind] ?? m.kind; groups.set(g, [...(groups.get(g) ?? []), m]); });
-    return [...groups.entries()];
-  }, [query]);
-  const addModule = (id: string) => { const next = D.addLayer(cfg, id); if (next !== cfg) { commit(next, undefined, 'Layer: add'); setSelId(next.layers.find((l) => !cfg.layers.some((o) => o.id === l.id))?.id ?? selId); setAdding(false); setQuery(''); setTab('edit'); } else api.notify(`A transition can have up to ${txKit.MAXL} layers.`); };
+  const addModule = (id: string) => { const next = D.addLayer(cfg, id); if (next !== cfg) { commit(next, undefined, 'Layer: add'); setSelId(next.layers.find((l) => !cfg.layers.some((o) => o.id === l.id))?.id ?? selId); setAdding(false); setTab('edit'); } else api.notify(`A transition can have up to ${txKit.MAXL} layers.`); };
   const locked = layer ? D.isLocked(cfg, layer.id) : false;
   const animatedCount = (id: string) => D.tracksOf(cfg, id).length;
+
+  // compositions: groups saved with their layers and keyframes, insertable into any transition
+  const saveComp = (c: Composition) => { const next = [c, ...comps].slice(0, 40); setComps(next); if (!saveCompositions(next)) api.notify('Could not save to this browser\'s storage.'); };
+  const dropComp = (id: string) => { const next = comps.filter((c) => c.id !== id); setComps(next); saveCompositions(next); };
+  const insertComp = (c: Composition) => {
+    const r = insertComposition(cfg, c); if (!r.id) { api.notify(`There is no room for “${c.name}”: a transition can have up to ${txKit.MAXL} layers and 12 groups.`); return; }
+    commit(r.cfg, undefined, 'Composition: insert'); setGroupSel(r.id); setAdding(false); setTab('layers');
+  };
+
+  // on-canvas handles edit through the same path as the Inspector's sliders, so keyframes and undo behave the same
+  const editField = (key: string, v: number | [number, number]) => {
+    if (!layer || locked) return;
+    const tracked = !!D.trackOf(cfg, layer.id, key);
+    commit(tracked ? D.setKey(cfg, layer.id, key, p, v as TxParamValue).cfg : D.setValue(cfg, layer.id, key, v as TxParamValue), `v-${layer.id}-${key}`);
+  };
+  const addField = (x: number, y: number) => {
+    const next = D.addLayer(cfg, 'd_mfield'); if (next === cfg) { api.notify(`A transition can have up to ${txKit.MAXL} layers.`); return; }
+    const id = next.layers.find((l) => !cfg.layers.some((o) => o.id === l.id))?.id; if (!id) return;
+    commit(D.setValue(next, id, 'c', [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), undefined, 'Layer: add field'); setSelId(id);
+  };
+  const field = {
+    cfg, layer, locked, valueOf: (k: string) => (layer ? (D.currentValue(cfg, layer.id, k, p) as number | [number, number] | string | undefined) : undefined),
+    onEdit: editField, onSelect: (id: string) => { setSelId(id); setTab('edit'); }, onAddField: addField,
+  };
 
   // groups and colour tags
   const groups = cfg.studio?.groups ?? [], activeGroup = groups.find((g) => g.id === groupSel);
@@ -194,11 +221,8 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
         <div className="st-sec-head"><b>Layers</b><small title={`${cost.notes.join(' ')} ${fit ? `Calibrated from ${fit.n} frames measured on this device.` : 'A rough estimate: play the preview to calibrate it on this device.'}`}>{cost.level} · cost {cost.score}{gpuMs ? ` · ${gpuMs.toFixed(1)} ms` : predicted ? ` · ~${predicted} ms` : ''}</small>
           <button type="button" className="st-btn" onClick={() => setAdding((v) => !v)} aria-expanded={adding} aria-label="Add a layer"><Plus size={14} /><span>Add</span></button></div>
         {perfNote && <p className="st-note" role="note">{perfNote}</p>}
-        {adding && <div className="st-add-panel">
-          <input type="search" placeholder="Search effects" aria-label="Search effects" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
-          {modules.map(([g, items]) => <section key={g}><h4>{g}</h4>{items.map((m) => <button type="button" key={m.id} onClick={() => addModule(m.id)}><b>{m.name}{isStudioModule(m.id) ? <em>Studio</em> : null}</b><small>{m.desc}</small></button>)}</section>)}
-          {!modules.length && <p className="st-empty">No effect matches “{query}”.</p>}
-        </div>}
+        {cost.notes.length > 0 && !perfNote && cost.level !== 'light' && <p className="st-note" role="note">{cost.notes[0]}</p>}
+        {adding && <StudioEffectPicker stackIds={cfg.layers.map((l) => l.m)} selectedModule={layer?.m} compositions={comps} onAdd={addModule} onInsert={insertComp} onDeleteComposition={dropComp} />}
         <div className="st-groups" role="group" aria-label="Groups">
           {groups.map((g) => <span className="st-gchip" key={g.id} data-on={groupSel === g.id}>
             <button type="button" aria-expanded={!g.fold} aria-label={`${g.fold ? 'Unfold' : 'Fold'} group ${g.name}`} onClick={() => commit(D.toggleGroupFold(cfg, g.id), undefined, `Group: ${g.fold ? 'unfold' : 'fold'}`)}>{g.fold ? <ChevronRight size={13} /> : <ChevronDown size={13} />}</button>
@@ -223,6 +247,7 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
               <button type="button" className="st-icon sm" disabled={i === cfg.layers.length - 1} onClick={() => commit(D.moveLayer(cfg, l.id, i + 1), undefined, 'Layer: move down')} aria-label={`Move ${l.name} down`}><ChevronDown size={14} /></button>
             </li>; })}
         </ol>
+        {activeGroup && <StudioGroupPanel cfg={cfg} group={activeGroup} members={members.length} commit={commit} onSave={saveComp} onNew={setGroupSel} notify={api.notify} />}
         {!cfg.layers.length && <p className="st-empty">No layers. Add a mask to decide when the next picture appears, then warps and colour on top.</p>}
         {layer && <div className="st-layer-actions">
           <button type="button" className="st-btn" onClick={() => { const n = D.duplicateLayer(cfg, layer.id); commit(n, undefined, 'Layer: duplicate'); setSelId(n.layers[n.layers.findIndex((x) => x.id === layer.id) + 1]?.id ?? selId); }} aria-label="Duplicate layer"><Copy size={14} /><span>Duplicate</span></button>
@@ -240,7 +265,8 @@ export default function TransitionStudio({ api, onClose }: { api: Pick<EditorApi
       <main className="st-center">
         <StudioStage live={live} list={list} p={p} dir={dir} project={api.project} playing={playing} loop={loop} fps={fps} duration={cfg.duration}
           onPlay={play} onToggle={toggle} onLoop={() => setLoop((v) => !v)} onReset={() => scrub(0)} onScrub={scrub}
-          quality={quality} onQuality={setQuality} maskView={maskView} onMaskView={setMaskView} autoRes={autoRes} onAutoRes={setAutoRes} gpuMs={gpuMs} onGpuMs={onGpuMs} />
+          quality={quality} onQuality={setQuality} maskView={maskView} onMaskView={setMaskView} autoRes={autoRes} onAutoRes={setAutoRes} gpuMs={gpuMs} onGpuMs={onGpuMs}
+          speed={speed} onSpeed={setSpeed} onStep={step} field={field} />
         <div className="st-modes" role="tablist" aria-label="Editing mode">
           {MODES.map(([id, name]) => <button type="button" role="tab" key={id} aria-selected={mode === id} onClick={() => { setMode(id); setTab('time'); }}>{name}</button>)}
         </div>

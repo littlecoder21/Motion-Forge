@@ -17,7 +17,9 @@ export async function loadPlaywright() {
 /** Everything the page needs, as plain JSON plus the kit source (the kit is import-free, so it can be evaluated as-is). */
 export async function registry() {
   const base = await import(req('src/lib/transitions/modules.js'));
-  const s3 = await import(req('src/lib/studio/modules-studio-3.js'));
+  const s3a = await import(req('src/lib/studio/modules-studio-3.js'));
+  const s4 = await import(req('src/lib/studio/modules-studio-4.js'));
+  const s3 = { ...s3a, STUDIO3_MODULES: { ...s3a.STUDIO3_MODULES, ...s4.STUDIO4_MODULES } };
   const hp = await import(req('src/lib/studio/helpers-pro.js'));
   let extra = {};
   for (const f of ['modules-studio.js', 'modules-studio-2.js']) { try { const m = await import(req('src/lib/studio/' + f)); extra = { ...extra, ...Object.fromEntries(Object.values(m).filter(Array.isArray).flat().map((x) => [x.id, x])) }; } catch { /* optional */ } }

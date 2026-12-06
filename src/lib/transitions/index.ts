@@ -5,8 +5,10 @@ import { HELPERS_PRO } from '../studio/helpers-pro.js';
 import { STUDIO_MODULES, STUDIO_MODULE_LIST } from '../studio/modules-studio.js';
 import { STUDIO2_MODULES, STUDIO2_MODULE_LIST } from '../studio/modules-studio-2.js';
 import { STUDIO3_MODULES, STUDIO3_MODULE_LIST } from '../studio/modules-studio-3.js';
+import { STUDIO4_MODULES, STUDIO4_MODULE_LIST } from '../studio/modules-studio-4.js';
 import { STUDIO_CATEGORY, STUDIO_PRESETS } from '../studio/presets-studio.js';
 import { PRO_CATEGORY, PRO_PRESETS } from '../studio/presets-studio-3.js';
+import { PRO_PRESETS_2 } from '../studio/presets-studio-4.js';
 import { CATEGORIES as BASE_CATEGORIES, PRESETS as BASE_PRESETS, presetConfig as basePresetConfig } from './presets.js';
 import type { TxPreset } from './presets.js';
 import type { TxStudioPreset } from '../studio/presets-studio.js';
@@ -24,16 +26,16 @@ export type { TxStudioPreset } from '../studio/presets-studio.js';
 
 /** The preset library: the original presets plus the Studio pack and the Pro pack (each with its own category). */
 export const CATEGORIES = [...BASE_CATEGORIES, STUDIO_CATEGORY, PRO_CATEGORY];
-export const PRESETS: TxStudioPreset[] = [...BASE_PRESETS, ...STUDIO_PRESETS, ...PRO_PRESETS];
+export const PRESETS: TxStudioPreset[] = [...BASE_PRESETS, ...STUDIO_PRESETS, ...PRO_PRESETS, ...PRO_PRESETS_2];
 export const PRESET_MAP: Record<string, TxStudioPreset> = Object.fromEntries(PRESETS.map((p) => [p.id, p]));
 
 /** The effect registry: the original modules plus the Studio and Pro sets. Presets, the carousel runtime and exports all read this one list. */
-export const MODULE_LIST = [...BASE_MODULE_LIST, ...STUDIO_MODULE_LIST, ...STUDIO2_MODULE_LIST, ...STUDIO3_MODULE_LIST];
-export const MODULES = { ...BASE_MODULES, ...STUDIO_MODULES, ...STUDIO2_MODULES, ...STUDIO3_MODULES };
-/** Shared GLSL blocks. The Pro blocks (noise2, fields2) are only embedded in a shader or an export when an effect that needs them is used. */
+export const MODULE_LIST = [...BASE_MODULE_LIST, ...STUDIO_MODULE_LIST, ...STUDIO2_MODULE_LIST, ...STUDIO3_MODULE_LIST, ...STUDIO4_MODULE_LIST];
+export const MODULES = { ...BASE_MODULES, ...STUDIO_MODULES, ...STUDIO2_MODULES, ...STUDIO3_MODULES, ...STUDIO4_MODULES };
+/** Shared GLSL blocks. The Pro blocks (noise2, fields2, ramp) are only embedded in a shader or an export when an effect that needs them is used. */
 export const HELPERS: Record<string, string> = { ...BASE_HELPERS, ...HELPERS_PRO };
 /** True for effects that come with the Studio (the editor marks them in the Add list). */
-export const isStudioModule = (id: string): boolean => id in STUDIO_MODULES || id in STUDIO2_MODULES || id in STUDIO3_MODULES;
+export const isStudioModule = (id: string): boolean => id in STUDIO_MODULES || id in STUDIO2_MODULES || id in STUDIO3_MODULES || id in STUDIO4_MODULES;
 
 /**
  * The one transition kit instance the editor uses: the GPU kit plus the keyframe driver. Exports embed the same sources (see

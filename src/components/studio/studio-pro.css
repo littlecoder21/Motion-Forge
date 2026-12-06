@@ -1,6 +1,65 @@
-/* Cost badge beside an effect's name in the Inspector (module.perf). Colours follow the editor's existing tokens when present. */
+/* Studio Pro additions. Every rule is scoped to a class introduced here, so nothing in the existing Studio styles is overridden. */
+
+/* cost badge beside an effect's name in the Inspector (module.perf) */
 .st-ihead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.st-perf{flex:none;font-size:10px;letter-spacing:.04em;text-transform:uppercase;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid currentColor;cursor:help;opacity:.9}
-.st-perf.light{color:#3fb97a}
-.st-perf.medium{color:#d9a441}
-.st-perf.heavy{color:#e0605a}
+.st-cost{flex:none;font-size:10px;letter-spacing:.04em;text-transform:uppercase;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid currentColor;cursor:help;opacity:.9}
+.st-cost.light{color:#3fb97a}
+.st-cost.medium{color:#d9a441}
+.st-cost.heavy{color:#e0605a}
+
+/* gradient and curve parameter editors */
+.st-grad{display:grid;gap:6px;width:100%}
+.st-grad-bar{height:14px;border-radius:7px;border:1px solid rgba(128,128,128,.4)}
+.st-grad-stop{display:grid;grid-template-columns:34px 1fr 26px;gap:6px;align-items:center}
+.st-grad-stop input[type=color]{width:34px;height:24px;padding:0}
+.st-curve{width:100%;max-width:200px;height:auto;aspect-ratio:160/110;background:rgba(128,128,128,.12);border:1px solid rgba(128,128,128,.4);border-radius:6px;touch-action:none}
+.st-curve-ref{stroke:rgba(128,128,128,.55);stroke-dasharray:3 3;fill:none}
+.st-curve-line{stroke:currentColor;stroke-width:2;fill:none}
+.st-curve circle{fill:currentColor;cursor:grab;stroke:rgba(0,0,0,.4);stroke-width:1}
+.st-curve circle:focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
+
+/* the preview's canvas hosts the on-canvas field handles */
+.st-canvas{position:relative}
+.st-overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;pointer-events:none}
+.st-overlay [data-h]{pointer-events:all;cursor:grab}
+.st-overlay .ring{fill:none;stroke:#fff;stroke-width:1.5;stroke-dasharray:5 4;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.st-overlay .dim{opacity:.4}
+.st-overlay .dot{fill:#fff;stroke:#111;stroke-width:1.5}
+.st-overlay .dot.dir{fill:#ffd24a}
+.st-overlay .dot.rad{fill:#7bd1ff}
+.st-overlay .arrow{stroke:#fff;stroke-width:1.4;fill:none;opacity:.8}
+.st-overlay text{fill:#fff;font-size:11px;paint-order:stroke;stroke:#000;stroke-width:3px}
+.st-overlay [data-h]:focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
+
+/* effect picker */
+.st-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0}
+.st-pick>*{min-width:0}
+.st-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.st-chips button{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;cursor:pointer}
+.st-chips button[aria-pressed=true]{background:rgba(106,168,255,.25);border-color:#6aa8ff}
+.st-fx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;text-align:left;width:100%;min-width:0;padding:8px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;cursor:pointer}
+.st-fx:hover,.st-fx:focus-visible{border-color:#6aa8ff}
+.st-fx b{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.st-fx small{grid-column:1/-1;opacity:.75}
+.st-fx .st-badges{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.st-badge{font-size:9px;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:999px;border:1px solid currentColor;opacity:.85}
+.st-badge.light{color:#3fb97a}.st-badge.medium{color:#d9a441}.st-badge.heavy{color:#e0605a}.st-badge.adv{color:#9a8cff}.st-badge.basic{color:#8aa}
+.st-fx-row{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px;align-items:stretch;min-width:0}
+.st-star{border:1px solid rgba(128,128,128,.3);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.st-star[aria-pressed=true]{color:#ffd24a;border-color:#ffd24a}
+.st-sugg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;min-width:0}
+.st-sugg button{font-size:11px;padding:3px 8px;border-radius:999px;border:1px dashed rgba(128,128,128,.6);background:transparent;color:inherit;cursor:pointer}
+
+/* group panel */
+.st-gpanel{display:grid;gap:6px;padding:8px;border:1px solid rgba(128,128,128,.3);border-radius:8px}
+.st-gpanel label{display:grid;grid-template-columns:86px minmax(0,1fr) 36px;gap:6px;align-items:center;font-size:12px;min-width:0}
+.st-gpanel input[type=range],.st-gpanel select{width:100%;min-width:0}
+.st-gpanel .st-row-actions{display:flex;flex-wrap:wrap;gap:4px}
+.st-comps{display:grid;gap:4px}
+.st-comps li{display:grid;grid-template-columns:1fr auto auto;gap:4px;align-items:center;list-style:none}
+
+/* preview extras */
+.st-stage-extra{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.st-stage-extra select,.st-stage-extra button{font-size:12px}
+.st-stage-full{background:#000}
+.st-stage-full .st-canvas{max-height:calc(100vh - 150px)}

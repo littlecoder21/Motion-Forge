@@ -8,6 +8,8 @@
  *   noise2   gradient (Perlin) and simplex noise, a generalised fractal (fbx) and a cheap curl.     needs: common, noise
  *   fields2  mfld(): one positioned motion field of ten kinds, shared by the motion-field warp,
  *            the liquid engine and the velocity blur.                                                needs: common, noise, noise2
+ *   ramp     rampAt(): a gradient parameter (mat4: r, g, b, position per stop) evaluated at t;
+ *            crvAt(): a curve parameter (mat4: x, y per point) evaluated at x, smooth between points.   needs: common
  *
  * Fractal octaves are capped by the quality level (Q_OCT), so the same transition is cheaper on phones and richer on desktops
  * without any change to its settings.
@@ -44,6 +46,10 @@ vec2 curlx(vec2 p,float oct,float pers,float lac,float k){
   float fx=fbx(p+vec2(e,0.),oct,pers,lac,k,0.); float fy=fbx(p+vec2(0.,e),oct,pers,lac,k,0.);
   return vec2(fy-f0,f0-fx)/e*.5;
 }
+`,
+  ramp: `
+vec3 rampAt(mat4 g,float t){ vec3 c=g[0].rgb; for(int i=1;i<4;i++){ vec4 a=g[i-1]; vec4 b=g[i]; c=mix(c,b.rgb,clamp((t-a.w)/max(b.w-a.w,1e-4),0.,1.)); } return c; }
+float crvAt(mat4 g,float x){ float y=g[0].y; for(int i=1;i<4;i++){ vec4 a=g[i-1]; vec4 b=g[i]; float f=clamp((x-a.x)/max(b.x-a.x,1e-4),0.,1.); y=mix(y,b.y,f*f*(3.-2.*f)); } return y; }
 `,
   fields2: `
 vec2 mfld(float t,vec2 q,float rad,float frq,float ang,float tm,float oct){

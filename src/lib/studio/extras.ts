@@ -23,7 +23,13 @@ export function cleanStudio(kit: TxAnimKit, raw: unknown, cfg: TxConfig): TxStud
   const groups: TxGroup[] = [];
   (Array.isArray(raw.groups) ? raw.groups : []).forEach((g) => {
     if (groups.length >= MAX_GROUPS || !isO(g) || typeof g.id !== 'string' || !g.id || groups.some((x) => x.id === g.id)) return;
-    const o: TxGroup = { id: g.id.slice(0, 24), name: text(g.name, 'Group', 40) }; if (g.fold === 1 || g.fold === true) o.fold = 1; groups.push(o);
+    const o: TxGroup = { id: g.id.slice(0, 24), name: text(g.name, 'Group', 40) }; if (g.fold === 1 || g.fold === true) o.fold = 1;
+    // sub-timeline settings are written only when they differ from a plain folder, so projects without them keep their exact shape
+    const str = fin(g.str) ? Math.round(clamp(g.str, 0, 2) * 100) / 100 : 1, w0 = fin(g.w0) ? Math.round(clamp(g.w0, 0, 0.98) * 100) / 100 : 0;
+    const w1 = Math.max(fin(g.w1) ? Math.round(clamp(g.w1, 0.02, 1) * 100) / 100 : 1, Math.round((w0 + 0.02) * 100) / 100);
+    if (str !== 1) o.str = str; if (w0 !== 0) o.w0 = w0; if (w1 !== 1) o.w1 = Math.min(w1, 1);
+    if (g.env === 'bell' || g.env === 'rise' || g.env === 'fall') o.env = g.env;
+    groups.push(o);
   });
   const meta: Record<string, TxLayerMeta> = {};
   if (isO(raw.meta)) {

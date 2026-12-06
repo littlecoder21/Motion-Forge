@@ -7,7 +7,8 @@ export type TxAnimApi = {
   version: number; FIELDS: Record<string, [number, number]>; MAX_TRACKS: number; MAX_KEYS: number;
   target(layer: TxLayer | undefined, key: string): TxTarget | null;
   clean(raw: unknown, cfg: TxConfig | null): TxTrack[];
-  compile(tracks: TxTrack[], cfg: TxConfig | null): TxCompiled[];
+  /** `studio` (optional) adds the groups' strength / timing / envelope to what `apply` does. */
+  compile(tracks: TxTrack[], cfg: TxConfig | null, studio?: Pick<TxStudio, 'groups' | 'meta'> | null): TxCompiled[];
   sample(tr: TxCompiled, p: number): number | string | [number, number];
   apply(cfg: TxConfig, list: TxCompiled[], p: number): void;
   valueAt(cfg: TxConfig, studio: Pick<TxStudio, 'tracks'> | undefined | null, layerId: string, key: string, p: number): TxParamValue | undefined;

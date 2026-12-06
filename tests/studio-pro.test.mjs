@@ -1,19 +1,23 @@
 // Pro effect pack: schema, GLSL contract, preset and kit checks. Pure Node, no GPU needed:  node --test tests/studio-pro.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (p) => import(pathToFileURL(path.join(root, p)).href);
 const optional = async (p) => (existsSync(path.join(root, p)) ? load(p) : {});
 
 const base = await load('src/lib/transitions/modules.js');
 const kitMod = await load('src/lib/transitions/kit.js');
-const s3 = await load('src/lib/studio/modules-studio-3.js');
+const s3a = await load('src/lib/studio/modules-studio-3.js');
+const s4 = await load('src/lib/studio/modules-studio-4.js');
+const s3 = { STUDIO3_MODULE_LIST: [...s3a.STUDIO3_MODULE_LIST, ...s4.STUDIO4_MODULE_LIST], STUDIO3_MODULES: { ...s3a.STUDIO3_MODULES, ...s4.STUDIO4_MODULES } };
 const hp = await load('src/lib/studio/helpers-pro.js');
-const pp = await load('src/lib/studio/presets-studio-3.js');
+const pp3 = await load('src/lib/studio/presets-studio-3.js');
+const pp4 = await load('src/lib/studio/presets-studio-4.js');
+const pp = { PRO_CATEGORY: pp3.PRO_CATEGORY, PRO_PRESETS: [...pp3.PRO_PRESETS, ...pp4.PRO_PRESETS_2] };
 const s1 = await optional('src/lib/studio/modules-studio.js');
 const s2 = await optional('src/lib/studio/modules-studio-2.js');
 
@@ -25,7 +29,7 @@ const kit = kitMod.default(MODS, HELP);
 
 const KINDS = ['distort', 'chroma', 'chan', 'blur', 'reveal', 'color'];
 const RESERVED = new Set('input output sample half fixed long short double unsigned union template this packed goto switch default inline noinline volatile public static extern external interface flat superp sizeof cast namespace using asm class enum typedef struct in out inout uniform varying attribute const if else for while do break continue return discard true false float int bool void vec2 vec3 vec4 mat2 mat3 mat4 precision highp mediump lowp invariant layout smooth centroid patch buffer shared coherent restrict readonly writeonly resource subroutine active filter common partition step mix min max abs sin cos pow exp log sqrt floor fract mod clamp length dot cross normalize smoothstep sign atan radians distance reflect refract texture2D'.split(' '));
-const GL_TYPE = { f: 'float', b: 'float', s: 'float', pt: 'vec2', c: 'vec3' };
+const GL_TYPE = { f: 'float', b: 'float', s: 'float', pt: 'vec2', c: 'vec3', gr: 'mat4', cv: 'mat4' };
 const HEAD = { distort: ['vec2 uv', 'float p', 'float a'], chroma: ['vec2 uv', 'float p', 'float a'], chan: ['vec2 uv', 'float p', 'float a'], blur: ['vec2 uv', 'float p', 'float a'], reveal: ['vec2 uv', 'float p'], color: ['vec3 col', 'vec2 uv', 'float p', 'float a', 'float m'] };
 const RET = { distort: 'vec2', chroma: 'vec2', chan: 'void', blur: 'vec3', reveal: 'float', color: 'vec3' };
 
@@ -33,7 +37,7 @@ test('Pro module ids are unique and do not collide with any existing effect', ()
   const ids = PRO.map((m) => m.id);
   assert.equal(new Set(ids).size, ids.length);
   ids.forEach((id) => assert.ok(!(id in OTHER), `${id} already exists`));
-  assert.ok(ids.length >= 30);
+  assert.ok(ids.length >= 39);
 });
 
 for (const m of PRO) {
@@ -55,6 +59,8 @@ for (const m of PRO) {
       if (P.t === 'b') assert.ok(P.def === 0 || P.def === 1);
       if (P.t === 'pt') { assert.ok(Array.isArray(P.def) && P.def.length === 2); P.def.forEach((v) => assert.ok(v >= P.min && v <= P.max)); }
       if (P.t === 'c') assert.match(P.def, /^#[0-9a-f]{6}$/i);
+      if (P.t === 'gr') { assert.ok(P.def.length >= 2 && P.def.length <= 4); P.def.forEach((q, i) => { assert.match(q[1], /^#[0-9a-f]{6}$/i); assert.ok(q[0] >= 0 && q[0] <= 1); if (i) assert.ok(q[0] >= P.def[i - 1][0]); }); }
+      if (P.t === 'cv') { assert.ok(P.def.length >= 2 && P.def.length <= 4); P.def.forEach((q, i) => { assert.ok(q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1); if (i) assert.ok(q[0] >= P.def[i - 1][0]); }); }
     });
     m.p.forEach((P) => { if (P.when) { assert.ok(keys.has(P.when[0]), `${P.k}: when refers to unknown ${P.when[0]}`); assert.notEqual(P.when[0], P.k); assert.ok(['in', '<', '>', '='].includes(P.when[1])); } });
   });
@@ -72,6 +78,8 @@ for (const m of PRO) {
     if (m.deps.includes('noise2') === false) assert.ok(!/\b(gn|sn|fbx2?|curlx|nzk)\s*\(/.test(m.glsl), 'uses noise2 functions without declaring the dependency');
     if (!m.deps.includes('fields2')) assert.ok(!/\bmfld\s*\(/.test(m.glsl), 'uses mfld without declaring fields2');
     if (!m.deps.includes('cells')) assert.ok(!/\b(cdel|clp)\s*\(/.test(m.glsl), 'uses cells helpers without declaring them');
+    if (!m.deps.includes('ramp')) assert.ok(!/\b(rampAt|crvAt)\s*\(/.test(m.glsl), 'uses ramp helpers without declaring them');
+    if (m.p.some((P) => P.t === 'gr' || P.t === 'cv')) assert.ok(m.deps.includes('ramp'), 'gradient / curve parameters need the ramp helper');
     if (!m.deps.includes('noise')) assert.ok(!/\b(vn|fbm2?|vor)\s*\(/.test(m.glsl), 'uses noise helpers without declaring them');
   });
 }
@@ -79,6 +87,7 @@ for (const m of PRO) {
 test('helper blocks define what the modules call, and need no external names', () => {
   ['gh', 'gn', 'sn', 'nzk', 'fbx', 'fbx2', 'curlx'].forEach((f) => assert.match(hp.HELPERS_PRO.noise2, new RegExp(`\\b${f}\\s*\\(`)));
   assert.match(hp.HELPERS_PRO.fields2, /vec2 mfld\(/);
+  assert.match(hp.HELPERS_PRO.ramp, /vec3 rampAt\(mat4/); assert.match(hp.HELPERS_PRO.ramp, /float crvAt\(mat4/);
   assert.ok(!/%|#version/.test(hp.HELPERS_PRO.noise2 + hp.HELPERS_PRO.fields2));
 });
 
@@ -111,7 +120,7 @@ test('channel-offset kind: only adds the per-channel path when used, and keeps t
 });
 
 test('Pro presets: shape, references and controls', () => {
-  const list = pp.PRO_PRESETS; assert.ok(list.length >= 20);
+  const list = pp.PRO_PRESETS; assert.ok(list.length >= 32);
   const ids = list.map((p) => p.id); assert.equal(new Set(ids).size, ids.length);
   const required = ['Liquid Dreams', 'Cinematic Momentum', 'Digital Collapse', 'Organic Bloom', 'Neon Energy', 'Ink Universe', 'Glass Distortion', 'Quantum Reveal', 'Particle Genesis', 'Chromatic Rush', 'Fluid Horizon', 'Geometric Motion'];
   required.forEach((n) => assert.ok(list.some((p) => p.name === n), `missing preset ${n}`));
