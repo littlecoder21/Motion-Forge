@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUp, ArrowLeft, ArrowRight, Box, Check, ChevronDown, ChevronRight, Download, Eye, Film, FolderOpen, Grid2X2, Image as ImageIcon, Layers, LayoutGrid, Maximize2, MoreHorizontal, Orbit, Pause, Play, Plus, RotateCcw, Settings2, Sparkles, Upload, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUp, ArrowLeft, ArrowRight, Box, Check, Clapperboard, ChevronDown, ChevronRight, Download, Eye, Film, FolderOpen, Grid2X2, Image as ImageIcon, Layers, LayoutGrid, Maximize2, MoreHorizontal, Orbit, Pause, Play, Plus, RotateCcw, Settings2, Sparkles, Upload, ZoomIn, ZoomOut } from 'lucide-react';
 import { Preview } from './components/Preview';
 import { Inspector } from './components/Inspector';
 import { ExportPage } from './components/ExportPage';
@@ -12,6 +12,7 @@ import { SpatialBuilder } from './components/SpatialBuilder';
 import { MobileEditor, type Shell } from './components/mobile/MobileEditor';
 import type { EditorApi } from './components/editor-types';
 import { useExportRoute } from './hooks/use-export-route';
+import { useAnimateRoute } from './hooks/use-animate-route';
 import { useProject } from './hooks/use-project';
 import { useViewport } from './hooks/use-viewport';
 import { freshSlide, parseProject, type Project, type Slide } from './lib/model';
@@ -20,6 +21,9 @@ import { CATEGORIES, LAYOUT_META, setLayoutValue } from './lib/schema';
 import { setPath } from './lib/utils';
 import './export-controls.css';
 import './studio-v2.css';
+
+// The Animation Studio is its own page (#/animate) and loads on demand, so the carousel editor's bundle does not grow.
+const AnimationStudio = lazy(() => import('./animation/ui/AnimationStudio'));
 
 type Tab = 'Slides' | 'Layouts' | '3D Builder' | 'Presets' | 'Layers' | 'Assets';
 const deviceSizes: Record<string, string> = { Desktop: '100%', Laptop: '86%', Tablet: '68%', Mobile: '40%', 'Large desktop': '100%', 'Ultra-wide': '100%', Custom: '100%' };
@@ -51,6 +55,7 @@ function App() {
   const [timelineOpen, setTimelineOpen] = useState(true);
   // Export is a page of its own (#/export): Back, reload and links all work, and the editor is not running behind it.
   const { open: exportOpen, openExport, closeExport } = useExportRoute();
+  const { open: animateOpen, openAnimate, closeAnimate } = useAnimateRoute();
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -78,7 +83,7 @@ function App() {
     });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [exportOpen, vp.mode]);
+  }, [exportOpen, animateOpen, vp.mode]);
 
   // Keep the preview's play state in step with the Autoplay setting.
   useEffect(() => { setPlaying(project.autoplay); }, [project.autoplay]);
@@ -112,7 +117,7 @@ function App() {
 
   useEffect(() => {
     // Editor shortcuts stay out of the way while the export page is open.
-    if (exportOpen) return;
+    if (exportOpen || animateOpen) return;
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
@@ -120,7 +125,7 @@ function App() {
       if (e.code === 'Space' && !(target && target.closest('input,textarea,select,button,[role="slider"],[role="separator"],[role="switch"]'))) { e.preventDefault(); setPlaying((v) => !v); }
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [undo, redo, exportOpen]);
+  }, [undo, redo, exportOpen, animateOpen]);
 
   function importProject(file?: File) {
     if (!file) return; const reader = new FileReader();
@@ -150,6 +155,10 @@ function App() {
 
   const toastEl = toast ? <div className="toast-message" role="status"><Check size={14} />{toast}</div> : null;
 
+  if (animateOpen) {
+    return <Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading Animation Studio…</div>}><AnimationStudio onBack={closeAnimate} /></Suspense>;
+  }
+
   if (exportOpen) {
     return <>
       <ExportPage project={project} ratio={aspectRatio} onClose={closeExport} notify={notify} />
@@ -175,6 +184,7 @@ function App() {
         <span className="top-divider" />
         <button type="button" className={`icon-button ${previewMode ? 'on' : ''}`} onClick={() => setPreviewMode((v) => !v)} title={previewMode ? 'Return to edit mode' : 'Open preview mode'}>{previewMode ? <Settings2 size={15} /> : <Eye size={15} />}<span>{previewMode ? 'Edit' : 'Preview mode'}</span></button>
         <button type="button" className={`icon-button preview-mode ${playing ? 'on' : ''}`} onClick={() => setPlaying(!playing)} title={playing ? 'Pause preview (Space)' : 'Play preview (Space)'}>{playing ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}<span>{playing ? 'Pause' : 'Play'}</span></button>
+        <button type="button" className="icon-button" onClick={openAnimate} title="Open the Animation Studio (time and scroll animations)"><Clapperboard size={15} /><span>Animations</span></button>
         <button type="button" className="export-button" onClick={openExport}><Download size={15} /> Export</button>
       </div>
     </header>

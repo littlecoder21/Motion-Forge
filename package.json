@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/register.mjs --experimental-strip-types --test",
     "test:browser": "node --import ./tests/register.mjs --experimental-strip-types tests/browser/export-parity.mjs",
-    "bench:export": "node --import ./tests/register.mjs --experimental-strip-types tests/browser/export-bench.mjs"
+    "bench:export": "node --import ./tests/register.mjs --experimental-strip-types tests/browser/export-bench.mjs",
+    "test:animation-browser": "node --import ./tests/register.mjs --experimental-strip-types tests/browser/animation-browser.mjs",
+    "test:animation-export": "node --import ./tests/register.mjs --experimental-strip-types tests/browser/export-browser.mjs",
+    "test:animation-studio": "node tests/browser/build-studio.mjs && node tests/browser/studio-browser.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.4",
@@ -67,6 +70,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "playwright": "^1.65.2",
     "tailwindcss": "^4.1.13",
     "tw-animate-css": "^1.4.0",
     "typescript": "^5.9.3",

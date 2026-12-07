@@ -50,7 +50,7 @@ export function setValue(cfg: TxConfig, id: string, key: string, value: TxParamV
   const next = clone(cfg), l = next.layers.find((x) => x.id === id); if (!l) return cfg;
   const T = txKit.anim.target(l, key);
   if (T) T.set(l, value);
-  else if (MODULES[l.m]?.p.some((P) => P.k === key && P.t === 's')) l.p[key] = value; // select parameters are compile-time: they have no animation target but are editable
+  else if (MODULES[l.m]?.p.some((P) => P.k === key)) l.p[key] = value; // compile-time parameters (select, colour, gradient, etc.) have no animation target
   else return cfg;
   return finish(next);
 }

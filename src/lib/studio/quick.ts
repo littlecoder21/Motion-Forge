@@ -47,7 +47,10 @@ export function readControl(cfg: TxConfig, c: QuickControl): TxParamValue | unde
     const v = T.get(layer);
     return v !== undefined ? v as TxParamValue : T.def as TxParamValue;
   }
-  if (c.t === 's') return layer.p[c.param] ?? c.opts?.[0]?.[0] ?? 0;
+  if (Object.prototype.hasOwnProperty.call(layer.p, c.param)) return layer.p[c.param] as TxParamValue;
+  const P = MODULES[layer.m]?.p.find((x) => x.k === c.param);
+  if (P?.def !== undefined) return P.def as TxParamValue;
+  if (c.t === 's') return c.opts?.[0]?.[0] ?? 0;
   return undefined;
 }
 /** Sets the control's value on its parameter and on every `also` target. Animated controls are left alone. */
