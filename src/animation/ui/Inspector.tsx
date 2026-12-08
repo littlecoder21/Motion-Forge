@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Animation, DeepPartial, EasingSpec, ScrollAnchor, ScrollConfig, Stagger, Target, TargetKind, Timeline } from '../project/types';
 import { CHANNELS, GROUP_LABEL, channelMeta, isVarChannel, type ChannelGroup } from '../project/channels';
 import { scrollDefaultsFor } from '../project/defaults';
@@ -31,10 +32,11 @@ function toHex(c: string): string {
   return '#000000';
 }
 
-export function Inspector({ studio }: { studio: Studio }) {
+export function Inspector({ studio, children, className = '', style }: { studio: Studio; children?: ReactNode; className?: string; style?: CSSProperties }) {
   const [tab, setTab] = useState<'item' | 'project'>('item');
   return (
-    <aside className="ams-inspector" aria-label="Inspector">
+    <aside className={`ams-inspector ${className}`} style={style} aria-label="Inspector">
+      {children}
       <div className="ams-tabs"><Segmented value={tab} onChange={setTab} options={[{ value: 'item', label: 'Selection' }, { value: 'project', label: 'Project' }]} /></div>
       {tab === 'item' ? <ItemInspector studio={studio} /> : <ProjectInspector studio={studio} />}
     </aside>

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './animation-studio.css';
+import { useSheet } from '../../components/mobile/useSheet';
 import { ExportPanel } from './ExportPanel';
 import { Inspector } from './Inspector';
 import { PreviewStage } from './PreviewStage';
@@ -17,6 +18,29 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
   const studio = useStudio();
   const { project, sel, picking } = studio;
   const [exporting, setExporting] = useState(false);
+  const [layout, setLayout] = useState({ viewportH: 0, toolbarH: 0, compact: false });
+
+  useEffect(() => {
+    const toolbar = document.querySelector<HTMLElement>('.ams-toolbar');
+    const measure = () => setLayout({
+      viewportH: window.visualViewport?.height ?? window.innerHeight,
+      toolbarH: toolbar?.offsetHeight ?? 0,
+      compact: window.innerWidth <= 820,
+    });
+    measure();
+    const observer = toolbar ? new ResizeObserver(measure) : null;
+    if (toolbar && observer) observer.observe(toolbar);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, []);
+  const panelAvail = Math.max(260, layout.viewportH - layout.toolbarH);
+  const sceneSheet = useSheet(panelAvail, { storageKey: 'mf-animation-scene-frac', initialFrac: 0.22, reverse: true });
+  const inspectorSheet = useSheet(panelAvail, { storageKey: 'mf-animation-inspector-frac', initialFrac: 0.28 });
 
   const highlights = useMemo<HighlightItem[]>(() => {
     const list: HighlightItem[] = [];
@@ -62,17 +86,43 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
     <div className="ams" data-testid="animation-studio">
       <Toolbar studio={studio} onExport={() => setExporting(true)} onBack={onBack} />
       <div className="ams-main">
-        <ScenePanel studio={studio} />
+        <ScenePanel
+          studio={studio}
+          style={layout.compact ? { height: sceneSheet.heightPx } : undefined}
+          className={layout.compact && sceneSheet.dragging ? 'dragging' : ''}
+        >
+          {layout.compact && <PanelResizeGrip label="Scene panel" className="scene" sheet={sceneSheet} />}
+        </ScenePanel>
         <div className="ams-center">
           <PreviewStage project={project} reduced={studio.reduced} width={WIDTH[studio.viewport]} picking={picking} highlights={highlights}
             onState={studio.setFrame} onPick={onPick} onOutline={studio.setOutline} onError={(m) => studio.setToast(m)} handle={studio.stage} />
           <TimelinePanel studio={studio} />
         </div>
-        <Inspector studio={studio} />
+        <Inspector
+          studio={studio}
+          style={layout.compact ? { height: inspectorSheet.heightPx } : undefined}
+          className={layout.compact && inspectorSheet.dragging ? 'dragging' : ''}
+        >
+          {layout.compact && <PanelResizeGrip label="Inspector panel" sheet={inspectorSheet} />}
+        </Inspector>
       </div>
       {studio.addMenuFor && <div className="ams-popover" onClick={() => studio.setAddMenuFor(null)}><div onClick={(e) => e.stopPropagation()}><AddAnimationMenu studio={studio} targetId={studio.addMenuFor} onClose={() => studio.setAddMenuFor(null)} /></div></div>}
       {exporting && <ExportPanel studio={studio} onClose={() => setExporting(false)} />}
       {studio.toast && <div className="ams-toast" role="status">{studio.toast}</div>}
     </div>
   );
+}
+
+function PanelResizeGrip({ label, className = '', sheet }: { label: string; className?: string; sheet: ReturnType<typeof useSheet> }) {
+  return <div
+    className={`ams-resize-grip ${className}`}
+    role="separator"
+    aria-orientation="horizontal"
+    aria-label={`Resize ${label}. Drag, or use arrow keys.`}
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={Math.round(sheet.frac * 100)}
+    tabIndex={0}
+    {...sheet.handleProps}
+  ><i /><span>Resize {label.toLowerCase()}</span></div>;
 }

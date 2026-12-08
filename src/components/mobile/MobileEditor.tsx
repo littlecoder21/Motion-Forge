@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, ChevronRight, Download, Eye, Maximize2, Pause, Play, Redo2, Settings2, Sparkles, Undo2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clapperboard, Download, Eye, Maximize2, Pause, Play, Redo2, Settings2, Sparkles, Undo2 } from 'lucide-react';
 import { CATEGORIES, subVisible, type XSub } from '@/lib/schema-motion';
 import { CarouselThemes } from '../CarouselThemes';
 import { Preview } from '../Preview';
@@ -15,7 +15,7 @@ import type { EditorApi } from '../editor-types';
 import { useSheet } from './useSheet';
 
 export type Shell = {
-  undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; playing: boolean; setPlaying: (v: boolean) => void; openExport: () => void;
+  undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; playing: boolean; setPlaying: (v: boolean) => void; openAnimate: () => void; openExport: () => void;
   onSelect: (i: number) => void; onAuto: (i: number) => void; ratio: string; setRatio: (r: string) => void; saveState: 'saved' | 'saving'; setName: (n: string) => void;
   viewportH: number; mode: 'mobile' | 'tablet';
 };
@@ -78,6 +78,7 @@ export function MobileEditor({ api, shell }: { api: EditorApi; shell: Shell }) {
   return <main className={`m-app ${shell.mode} ${previewOnly ? 'preview-only' : ''}`} style={{ height: shell.viewportH }}>
     <header className="m-toolbar" ref={toolbarRef}>
       <div className="m-brand"><div className="brand-mark"><span /><span /><span /></div></div>
+      <button type="button" className="m-icon m-animate" aria-label="Open Animation Studio" title="Open Animation Studio" onClick={shell.openAnimate}><Clapperboard size={17} /></button>
       <input className="m-title" aria-label="Project name" value={project.name} onChange={(e) => shell.setName(e.target.value)} />
       <span className={`m-save ${shell.saveState}`} title={shell.saveState === 'saving' ? 'Saving…' : 'Saved locally'} />
       <button type="button" className="m-icon" aria-label="Undo" onClick={shell.undo} disabled={!shell.canUndo}><Undo2 size={17} /></button>

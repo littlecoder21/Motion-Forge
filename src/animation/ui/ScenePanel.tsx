@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Target, TargetKind } from '../project/types';
 import * as ops from '../project/ops';
 import { PRESETS, blankAnimation } from '../project/presets';
@@ -9,7 +10,7 @@ import type { Studio } from './use-studio';
 const KIND_ICON: Record<TargetKind, IconName> = { page: 'page', section: 'layers', element: 'box', group: 'group', selector: 'cursor', children: 'layers', component: 'wand' };
 const KIND_LABEL: Record<TargetKind, string> = { page: 'Page', section: 'Section', element: 'Element', group: 'Group', selector: 'Selector (all matches)', children: 'Children of…', component: 'Component' };
 
-export function ScenePanel({ studio }: { studio: Studio }) {
+export function ScenePanel({ studio, children: panelGrip, className = '', style }: { studio: Studio; children?: ReactNode; className?: string; style?: CSSProperties }) {
   const { project, commit, sel, selectTarget, selectAnimation, frame } = studio;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -89,8 +90,9 @@ export function ScenePanel({ studio }: { studio: Studio }) {
   const roots = children.get(null) ?? [];
   const existing = new Set(project.targets.map((t) => t.selector));
   return (
-    <aside className="ams-scene" aria-label="Scene">
-      <Section title="Scene" actions={<>
+    <aside className={`ams-scene ${className}`} style={style} aria-label="Scene">
+      <div className="ams-scene-body">
+        <Section title="Scene" actions={<>
         <IconButton icon="cursor" label="Pick an element in the preview" active={studio.picking} onClick={() => studio.setPicking(!studio.picking)} />
         <IconButton icon="plus" label="Add a target by CSS selector" onClick={() => setAdding({ selector: '', kind: 'element', name: '' })} />
         <IconButton icon="group" label="Group the selected targets" disabled={multi.size < 2} onClick={() => { commit((p) => ops.groupTargets(p, [...multi], 'Group').project); setMulti(new Set()); }} />
@@ -106,8 +108,8 @@ export function ScenePanel({ studio }: { studio: Studio }) {
         {studio.picking && <div className="ams-hint pick"><Icon name="cursor" size={12} /> Click an element in the preview to add it.</div>}
         <ul role="tree" className="ams-tree">{roots.map((t) => renderTarget(t, 0))}</ul>
         {!project.targets.length && <div className="ams-empty">No targets yet. Pick an element in the preview or add a CSS selector.</div>}
-      </Section>
-      {studio.outline.length > 0 && (
+        </Section>
+        {studio.outline.length > 0 && (
         <Section title="Page elements" defaultOpen={false} badge={studio.outline.length}>
           <ul className="ams-outline">
             {studio.outline.map((n, i) => (
@@ -119,8 +121,8 @@ export function ScenePanel({ studio }: { studio: Studio }) {
             ))}
           </ul>
         </Section>
-      )}
-      {project.components.length > 0 && (
+        )}
+        {project.components.length > 0 && (
         <Section title="Components" badge={project.components.length}>
           <ul className="ams-comps">{project.components.map((c) => (
             <li key={c.id}><Icon name="wand" size={12} /><span>{c.name}</span>
@@ -128,7 +130,9 @@ export function ScenePanel({ studio }: { studio: Studio }) {
               <IconButton icon="trash" label="Delete component" size={12} tone="danger" onClick={() => commit((p) => ops.removeComponent(p, c.id))} /></li>
           ))}</ul>
         </Section>
-      )}
+        )}
+      </div>
+      {panelGrip}
     </aside>
   );
 }

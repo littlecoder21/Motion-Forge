@@ -167,7 +167,7 @@ function App() {
   }
 
   if (vp.mode !== 'desktop') {
-    const shell: Shell = { undo, redo, canUndo, canRedo, playing, setPlaying, openExport, onSelect: select, onAuto: selectQuiet, ratio, setRatio, saveState, setName, viewportH: vp.h, mode: vp.mode };
+    const shell: Shell = { undo, redo, canUndo, canRedo, playing, setPlaying, openAnimate, openExport, onSelect: select, onAuto: selectQuiet, ratio, setRatio, saveState, setName, viewportH: vp.h, mode: vp.mode };
     return <>
       <MobileEditor api={api} shell={shell} />
       {toastEl}

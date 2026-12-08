@@ -123,6 +123,35 @@ await check('responsive preview switches the breakpoint and the engine follows',
   await page.locator('.ams-seg button').nth(1).click(); await settle(900);   // desktop
 });
 
+await check('mobile scene and inspector panels resize to give the preview more room', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scene = page.locator('.ams-scene'), inspector = page.locator('.ams-inspector');
+  const stage = page.locator('.ams-stage');
+  const sceneGrip = page.getByRole('separator', { name: /Resize scene panel/i });
+  const inspectorGrip = page.getByRole('separator', { name: /Resize inspector panel/i });
+  await sceneGrip.waitFor();
+  await inspectorGrip.waitFor();
+  const drag = async (grip, dy) => {
+    await grip.scrollIntoViewIfNeeded();
+    const box = await grip.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) {
+      await page.mouse.move(x, y + dy * i / 6);
+      await page.waitForTimeout(40);
+    }
+    await page.mouse.up(); await settle(250);
+  };
+  const sceneBefore = (await scene.boundingBox()).height;
+  const stageBefore = (await stage.boundingBox()).height;
+  await drag(sceneGrip, -60);
+  assert.ok((await scene.boundingBox()).height < sceneBefore - 20, 'scene panel shrinks when its lower grip is dragged up');
+  const inspectorBefore = (await inspector.boundingBox()).height;
+  await drag(inspectorGrip, 60);
+  assert.ok((await inspector.boundingBox()).height < inspectorBefore - 35, 'inspector panel shrinks when its upper grip is dragged down');
+  assert.ok((await stage.boundingBox()).height > stageBefore + 60, 'preview grows as the two panels shrink');
+  await page.setViewportSize({ width: 1500, height: 900 });
+});
+
 await check('reduced-motion preview reaches the runtime', async () => {
   await page.getByRole('button', { name: 'Reduced motion' }).click(); await settle(900);
   assert.equal(await frame.locator('#hero h1 .mf-word').count(), 0, 'default mode is "disable": no split, no motion');
