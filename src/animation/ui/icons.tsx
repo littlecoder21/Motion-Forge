@@ -1,6 +1,7 @@
 // Small inline icon set so the Animation Studio carries no icon dependency.
 const P: Record<string, string> = {
   play: 'M7 4.5v15l12-7.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', stop: 'M6 6h12v12H6z', reverse: 'M17 4.5v15L5 12z',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6 6 18', check: 'm5 12 5 5 9-10',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', eyeOff: 'M3 3l18 18M10.6 6.2A9.6 9.6 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.7M6.4 7.6C3.8 9.3 2 12 2 12s4 6 10 6c1.4 0 2.7-.3 3.8-.8',

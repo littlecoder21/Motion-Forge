@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validateProject, parseProject, serializeProject, migrate, isEasingValid, MIGRATIONS } from '../src/animation/project/schema';
 import * as ops from '../src/animation/project/ops';
 import { PRESETS } from '../src/animation/project/presets';
-import { sampleProject, blankProject } from '../src/animation/project/samples';
+import { sampleProject, blankProject, starterProject } from '../src/animation/project/samples';
 import { CHANNELS, EASING_PRESETS, channelMeta } from '../src/animation/project/channels';
 import { SCHEMA_VERSION } from '../src/animation/project/types';
 import { getRuntime } from '../src/animation/ui/runtime-host';
@@ -62,6 +62,47 @@ test('schema: parseProject reports unreadable input as a value', () => {
 test('schema: scroll config is filled and clamped', () => {
   const r = validateProject({ targets: [{ id: 'a', name: 'A', kind: 'element', selector: '#a' }], animations: [{ id: 's', targetId: 'a', driver: 'scroll', tracks: [{ property: 'opacity', keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] }], scroll: { mode: 'pin', span: [0.9, 0.2], smooth: 99, start: { trigger: 9 }, actions: { enter: 'explode' }, pin: { spacing: 'wide' } } }] });
   const s = r.project.animations[0].scroll; assert.equal(s.mode, 'pin'); assert.ok(s.span[1] > s.span[0]); assert.equal(s.smooth, 5); assert.equal(s.start.trigger, 2); assert.equal(s.actions.enter, 'play'); assert.equal(s.pin.spacing, 'margin'); assert.equal(s.end.unit, 'vh');
+});
+
+test('schema: container transitions are filled, sanitised and exportable', () => {
+  const r = validateProject({
+    targets: [{ id: 'a', name: 'Image', kind: 'element', selector: '.product-image' }],
+    animations: [{ id: 'c', targetId: 'a', driver: 'scroll', method: 'container', containerTransition: {
+      strategy: 'flip', source: { container: '.section-1', alignment: 'start', offsetX: 12 },
+      destination: { container: '.destination-container', alignment: 'center', width: 240, height: 180, offsetY: -10 },
+    }, scroll: { mode: 'scrub' }, tracks: [] }],
+  });
+  const c = r.project.animations[0].containerTransition;
+  assert.equal(r.project.animations[0].method, 'container');
+  assert.equal(c.strategy, 'flip');
+  assert.equal(c.source.container, '.section-1');
+  assert.equal(c.source.alignment, 'start');
+  assert.equal(c.destination.width, 240);
+  assert.equal(c.destination.height, 180);
+  assert.equal(c.destination.alignment, 'center');
+  assert.equal(c.preserveAspectRatio, true);
+  assert.equal(c.autoRange, true);
+  assert.equal(c.source.width, null);
+  assert.equal(c.destination.height, 180);
+  assert.deepEqual(c.startTransform, { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 });
+  assert.deepEqual(c.endTransform, { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 });
+  const ec = exportConfig(r.project);
+  assert.equal(ec.animations[0].containerTransition.destination.container, '.destination-container');
+  const serialized = serializeProject(r.project);
+  assert.ok(serialized.indexOf('"method"') < serialized.indexOf('"containerTransition"'));
+  assert.ok(serialized.indexOf('"containerTransition"') < serialized.indexOf('"tracks"'));
+});
+test('schema: unsupported animation methods and reparent strategy fall back with warnings', () => {
+  const r = validateProject({
+    targets: [{ id: 'a', name: 'Image', kind: 'element', selector: '.product-image' }],
+    animations: [{ id: 'legacy', targetId: 'a', driver: 'scroll', method: 'path', containerTransition: {
+      strategy: 'reparent', destination: { container: '.destination-container' },
+    }, tracks: [] }],
+  });
+  assert.equal(r.project.animations[0].method, 'keyframes');
+  assert.equal(r.project.animations[0].containerTransition.strategy, 'flip');
+  assert.ok(r.issues.some((issue) => /method.*not supported/.test(issue.message)));
+  assert.ok(r.issues.some((issue) => /Reparent is not supported/.test(issue.message)));
 });
 
 /* ---------------------------------------------------------------- ops */
@@ -126,6 +167,18 @@ test('sample project: a valid, fully wired demo', () => {
   const p = sampleProject(); assert.ok(p.animations.length >= 10); assert.equal(validateProject(JSON.parse(JSON.stringify(p))).issues.length, 0);
   assert.ok(new Set(p.animations.map((a) => a.driver)).size === 2, 'uses both drivers'); const modes = new Set(p.animations.filter((a) => a.scroll).map((a) => a.scroll.mode)); for (const m of ['scrub', 'progress', 'pin', 'horizontal']) assert.ok(modes.has(m), m);
   assert.ok(p.page.html.includes('id="hscroll"') && !/https?:\/\//.test(p.page.html.replace(/<!doctype[^>]*>/i, '')), 'self-contained page'); assert.deepEqual(ops.findConflicts(p), []);
+});
+test('starter project: exactly two sections and one exported image transition', () => {
+  const p = starterProject(), animation = p.animations[0];
+  assert.equal((p.page.html.match(/<section\b/g) ?? []).length, 2);
+  assert.equal(p.targets.filter((t) => t.kind === 'section').length, 2);
+  assert.equal(p.animations.length, 1);
+  assert.equal(animation.targetId, 'featureImage');
+  assert.equal(animation.method, 'container');
+  assert.equal(animation.containerTransition.source.container, '#source-slot');
+  assert.equal(animation.containerTransition.destination.container, '#destination-slot');
+  assert.equal(animation.scroll.mode, 'scrub');
+  assert.equal(validateProject(JSON.parse(JSON.stringify(p))).issues.length, 0);
 });
 
 /* ---------------------------------------------------------------- exports */

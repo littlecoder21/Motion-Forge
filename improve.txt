@@ -1,1617 +1,308 @@
-# MASTER IMPLEMENTATION PROMPT — MOTIONFORGE 3D CAROUSEL BUILDER
+# Master Prompt: Upgrade Existing Motion-Forge Animation Studio – Element-to-Element / Container-to-Container Scroll Transitions
 
-## ROLE
+I want to significantly improve my existing Animation Studio in Motion-Forge. Do not rebuild it from scratch. First inspect the existing architecture, animation engine, project model, preview system, timeline, trigger system, and export engine. Then extend the current implementation while preserving existing functionality.
 
-Act as a senior frontend engineer, 3D interaction engineer, animation systems architect, UI/UX designer, and performance specialist.
+## 1. Main Objective
 
-Your task is to deeply inspect and improve the existing MotionForge project by implementing a professional, fully functional **3D Carousel Builder** integrated into the current application.
+Animation Studio is NOT a website builder.
 
-This is not a standalone demo.
+It is a visual animation authoring tool that helps developers create advanced animations for elements that already exist in their websites.
 
-This is not a visual mockup.
-
-This is not a new project.
-
-You must work inside the existing MotionForge architecture, reuse existing functionality wherever possible, and build a production-quality 3D carousel creation workflow.
-
----
-
-# 1. FIRST — AUDIT THE EXISTING PROJECT
-
-Before writing code, inspect the entire relevant architecture.
-
-Identify:
-
-- Existing carousel and slider architecture
-- Existing 3D carousel presets
-- Spatial formation system
-- Motion engine
-- Motion profiles
-- Transition system
-- Card rendering system
-- Transform handling
-- Camera implementation
-- Interaction system
-- Drag and swipe handling
-- Physics and momentum
-- Active slide management
-- Responsive behavior
-- State management
-- Project/configuration schema
-- Preset architecture
-- Export compiler
-- Lightweight export runtime
-- Existing preview renderer
-- Mobile control panel
-- Undo/redo
-- Existing tests
-
-Determine what is already implemented, what is reusable, what is incomplete, and what is missing.
-
-Do not assume a feature is missing simply because it is not immediately visible in the UI.
-
-Do not duplicate existing engines or create another system that performs the same responsibilities.
-
-Create an implementation plan based on the actual architecture before modifying code.
-
-## Critical preservation requirements
-
-- Preserve the existing 2D slider builder.
-- Preserve existing carousel functionality.
-- Preserve existing 3D presets where they are useful.
-- Preserve the existing motion engine.
-- Preserve existing export compiler and export formats.
-- Preserve backward compatibility with existing projects.
-- Avoid breaking existing configuration schemas.
-- Do not replace functioning systems simply to make implementation easier.
-- Do not rewrite the entire application.
-- Do not create unnecessary abstractions or dependencies.
-
-The new 3D builder must integrate with existing MotionForge systems instead of becoming an isolated application.
-
----
-
-# 2. PRODUCT GOAL
-
-Create a dedicated 3D carousel builder that allows users to create advanced spatial card layouts through visual controls rather than requiring them to understand complicated 3D mathematics.
-
-The builder must support:
-
-- Procedural 3D formations
-- Custom spatial paths
-- Free card positioning
-- Full XYZ position control
-- XYZ rotation
-- Scale
-- Width and height
-- Global card layout
-- Card spacing and alignment
-- Depth control
-- Card distribution
-- Active card styling
-- Neighbor card styling
-- Individual card overrides
-- Camera control
-- Motion control
-- Drag navigation
-- Touch interaction
-- Momentum
-- Snap behavior
-- Responsive previews
-- Optimized export
-
-The result should feel like a modern visual design tool, not a complicated technical settings panel.
-
----
-
-# 3. DEDICATED 3D CAROUSEL WORKSPACE
-
-Create a dedicated 3D carousel editing workspace that integrates naturally with MotionForge.
-
-The workspace should contain:
-
-### Main viewport
-
-A large interactive 3D scene where users can visually inspect and manipulate their carousel.
-
-### Formation panel
-
-Controls for generating and changing the spatial arrangement of cards.
-
-### Layout panel
-
-Controls for card dimensions, spacing, alignment, distribution, and synchronization.
-
-### Transform inspector
-
-Precise XYZ position, rotation, scale, width, and height controls for selected cards.
-
-### Card styling panel
-
-Global styles, active card styles, neighbor styles, and individual overrides.
-
-### Motion panel
-
-Controls for carousel navigation, transitions, physics, animation, and autoplay.
-
-### Camera panel
-
-Camera perspective, distance, orbit, zoom, target, and scene positioning.
-
-### Preview controls
-
-Play, pause, next, previous, reset, autoplay, interaction testing, and preview modes.
-
-Keep the interface organized into logical panels. Do not expose every setting simultaneously.
-
----
-
-# 4. INTERACTIVE 3D VIEWPORT
-
-Build a real interactive 3D viewport, not a fake perspective CSS mockup.
-
-Use the project's existing 3D rendering technology if appropriate. If the current architecture does not provide a suitable viewport, select a lightweight and reliable technology compatible with the existing application.
-
-The viewport must support:
-
-- Orbit camera
-- Pan
-- Zoom
-- Camera reset
-- Focus selected card
-- Fit scene
-- Perspective mode
-- Orthographic mode
-- Front view
-- Back view
-- Left view
-- Right view
-- Top view
-- Bottom view
-- Isometric view
-- Grid
-- XYZ axes
-- Scene center indicator
-- Selected card highlighting
-- Transform gizmos
-- Card selection
-- Path visualization
-- Depth visualization
-
-Camera movement must never accidentally modify the carousel layout.
-
-Clearly distinguish viewport navigation from card editing.
-
-### Viewport interaction modes
-
-Provide intuitive tools:
-
-- Select
-- Move
-- Rotate
-- Scale
-- Orbit
-- Pan
-- Add Path Point
-- Edit Path
-
-Use appropriate mouse, keyboard, and touch interactions.
-
-Avoid excessive toolbars and unnecessarily complex controls.
-
----
-
-# 5. SPATIAL FORMATION SYSTEM
-
-Create or extend the spatial formation engine so cards can be automatically arranged into different 3D formations.
-
-Support the following formation types where compatible with the existing architecture.
-
-## Basic formations
-
-- Linear horizontal
-- Linear vertical
-- Grid
-- Stack
-- Depth stack
-
-## Curved formations
-
-- Arc
-- Half circle
-- Full circle
-- Ellipse
-- Ring
-- Cylinder
-- Curved gallery
-
-## Advanced formations
-
-- Spiral
-- Helix
-- Tunnel
-- Sphere
-- Wave
-- Multi-ring
-- Orbit
-- Vortex
-- Custom path
-
-Each formation must have meaningful controls rather than simply changing its name.
-
-### Formation parameters
-
-Depending on the formation, support:
-
-- Radius
-- Radius X
-- Radius Y
-- Width
-- Height
-- Depth
-- Arc angle
-- Start angle
-- End angle
-- Vertical spacing
-- Horizontal spacing
-- Depth spacing
-- Number of rows
-- Number of columns
-- Ring count
-- Turns
-- Rotation
-- Offset
-- Center
-- Distribution
-- Card count
-- Overlap
-- Symmetry
-
-Only show controls relevant to the currently selected formation.
-
-All formations must respond correctly when card count changes.
-
-Avoid abrupt, unpredictable rearrangements when changing parameters.
-
----
-
-# 6. CUSTOM 3D PATH DESIGNER
-
-Implement a lightweight custom spatial path editor inside the 3D viewport.
-
-Do not turn this into a full 3D modeling application.
-
-The goal is to let users create custom card formations and trajectories easily.
-
-## Path creation
-
-Support:
-
-- Click-to-add points
-- Editable control points
-- Smooth curve interpolation
-- Straight paths
-- Curved paths
-- Bezier curves where practical
-- Open paths
-- Closed paths
-- Reverse path
-- Reset path
-- Clear path
-- Add point
-- Delete point
-- Move point
-- Adjust depth
-- Smooth path
-
-### Camera navigation
-
-Users must be able to orbit the camera while inspecting the custom path.
-
-Support:
-
-- Orbit
-- Pan
-- Zoom
-- Front view
-- Side view
-- Top view
-- Perspective view
-- Isometric view
-- Reset camera
-
-### Path editing
-
-Selected points must be editable using:
-
-- Direct viewport dragging
-- XYZ position controls
-- Transform gizmos
-- Depth adjustments
-
-The path must update in real time.
-
-### Custom path presets
-
-Provide simple starting points:
-
-- Circle
-- Arc
-- S-Curve
-- Wave
-- Spiral
-- Helix
-- Figure 8
-- Custom
-
-Presets should generate editable paths, not locked formations.
-
-### Freehand drawing
-
-If practical within the architecture, add freehand path creation as an optional tool.
-
-Freehand paths must:
-
-- Use a defined drawing plane or camera-facing plane
-- Smooth captured input
-- Remove redundant points
-- Avoid generating thousands of unnecessary nodes
-- Convert to an editable curve
-- Allow depth adjustment afterward
-
-Do not make freehand drawing a dependency for the custom path system.
-
-Point-based editing must remain reliable even if freehand drawing is not implemented.
-
----
-
-# 7. CARD DISTRIBUTION ALONG PATHS
-
-When a formation or custom path is selected, cards should automatically distribute along it.
-
-This must be handled intelligently.
-
-Support:
-
-- Equal distance distribution
-- Equal parameter distribution where explicitly useful
-- Start offset
-- End offset
-- Path spacing
-- Distribution density
-- Center alignment
-- Reverse order
-- Path direction
-- Card count
-- Path padding
-- Overlap control
-
-Use arc-length-based sampling or another appropriate distance-based sampling approach to prevent cards from bunching up along uneven curves.
-
-Cards should maintain predictable spacing when the path changes.
-
-Avoid using raw spline parameter values as a substitute for actual equal-distance distribution when the curve is irregular.
-
----
-
-# 8. FULL XYZ POSITIONING AND TRANSFORM CONTROL
-
-This is a core feature, not an optional advanced feature.
-
-Users must have complete control over individual card positions.
-
-Every card should support:
-
-## Position
-
-- X
-- Y
-- Z
-
-## Rotation
-
-- Rotation X
-- Rotation Y
-- Rotation Z
-
-## Scale
-
-- Scale X
-- Scale Y
-- Uniform scale
-- Independent scaling
-
-## Dimensions
-
-- Width
-- Height
-- Aspect ratio
-- Lock aspect ratio
-
-Users must be able to modify transforms through:
-
-1. Numeric input
-2. Sliders where appropriate
-3. Viewport dragging
-4. XYZ transform gizmos
-
-Changes must update the preview immediately.
-
-### Transform functionality
-
-Include:
-
-- Reset position
-- Reset rotation
-- Reset scale
-- Reset all transforms
-- Copy transform
-- Paste transform
-- Duplicate card
-- Undo
-- Redo
-
-Provide precise numeric controls for users who need exact positioning.
-
-Do not force users to rely only on visual dragging.
-
----
-
-# 9. GLOBAL CARD LAYOUT SYSTEM
-
-Create a dedicated global layout system for card collections.
-
-Most cards should share the same layout and dimensions by default.
-
-The user should not have to configure every card individually.
-
-## Global dimensions
-
-- Card width
-- Card height
-- Aspect ratio
-- Responsive width
-- Responsive height
-- Minimum width
-- Maximum width
-- Uniform sizing
-
-## Global spacing
-
-- Gap
-- Horizontal gap
-- Vertical gap
-- Depth gap
-- Formation spacing
-- Padding
-- Outer offset
-- Layout margin where applicable
-
-## Global alignment
-
-- Horizontal alignment
-- Vertical alignment
-- Center alignment
-- Depth alignment
-- Alignment origin
-- Alignment relative to formation
-- Alignment relative to selected card
-
-## Distribution
-
-- Equal spacing
-- Equal horizontal distribution
-- Equal vertical distribution
-- Equal depth distribution
-- Equal angular distribution
-- Equal path distance
-
-## Arrangement tools
-
-- Center formation
-- Reset formation
-- Normalize spacing
-- Align selected cards
-- Distribute selected cards
-- Reverse arrangement
-- Mirror formation
-- Reset layout
-
-The system must distinguish between:
-
-- Gap between cards
-- Internal card padding
-- External layout margin
-- Spatial depth separation
-- Formation radius
-- Card offset
-- Card overlap
-
-Do not use ambiguous controls that change several unrelated values simultaneously.
-
----
-
-# 10. SYNCHRONIZED CARD SYSTEM
-
-Implement a global card styling system.
-
-By default, cards should share the same:
-
-- Width
-- Height
-- Aspect ratio
-- Border radius
-- Padding
-- Scale
-- Base rotation
-- Shadow
-- Opacity
-- Appearance
-- Spacing
-- Alignment
-
-Users should be able to control the global card appearance in one place.
-
-Changing global card dimensions must update every card that is still synchronized.
-
-## Synchronization controls
-
-Support synchronization for:
-
-- Width
-- Height
-- Aspect ratio
-- Scale
-- Rotation
-- Position offsets
-- Card spacing
-- Padding
-- Radius
-- Shadow
-- Styling properties
-
-Where appropriate, allow individual synchronization toggles.
-
-Users should be able to independently unlock properties without breaking the rest of the card collection.
-
-For example, unlocking card width must not automatically unlock rotation, height, or spacing.
-
-Synchronization must be predictable and explicit.
-
----
-
-# 11. ACTIVE CARD AND CARD STATE STYLING
-
-Create a card state styling system that allows users to define differences between cards based on their current role.
-
-Support states such as:
-
-- Active
-- Previous
-- Next
-- Near
-- Distant
-- Inactive
-- Hover
-- Focus
-
-The default behavior should remain visually consistent, with only subtle state differences.
-
-## Active card properties
-
-Allow independent control over:
-
-- Scale
-- Width
-- Height
-- Position offset
-- Z depth
-- Rotation
-- Opacity
-- Blur
-- Brightness
-- Shadow
-- Border
-- Radius
-- Saturation
-- Transition behavior
-
-## Neighbor card properties
-
-Allow controls for:
-
-- Scale
-- Depth
-- Rotation
-- Opacity
-- Blur
-- Position offset
-
-## Distant card properties
-
-Allow controls for:
-
-- Scale reduction
-- Depth
-- Opacity
-- Blur
-- Visibility
-- Shadow
-
-All properties must be independently configurable.
-
-The user must be able to enable or disable individual active-state changes.
-
-For example:
-
-- Active card becomes larger but does not change width.
-- Active card moves forward in Z but retains its rotation.
-- Active card becomes brighter but does not receive additional shadow.
-- Neighbor cards become slightly smaller but remain sharp.
-
-Do not hardcode active card behavior into the formation engine.
-
-State styling must be configurable and reusable.
-
----
-
-# 12. INDIVIDUAL CARD OVERRIDES
-
-Users must be able to select a card and override global properties when necessary.
-
-An individual card may override:
-
-- Position XYZ
-- Rotation XYZ
-- Scale XYZ
-- Width
-- Height
-- Aspect ratio
-- Opacity
-- Radius
-- Shadow
-- Depth
-- Style properties
-- Alignment
-- Orientation
-
-Overrides must be optional.
-
-When an override is disabled, the card inherits the global setting.
-
-When an override is enabled, it affects only the selected card.
-
-## Override workflow
-
-The user should be able to:
-
-- Select a card
-- Inspect inherited properties
-- Enable an override
-- Modify the property
-- Reset the property to inherited
-- Reset all overrides on the card
-- Copy overrides
-- Paste overrides
-- Duplicate card settings
-
-Provide a clear visual distinction between:
-
-- Global inherited values
-- Active state values
-- Individual overridden values
-
-Avoid unnecessary duplication of configuration data.
-
-Use a reliable inheritance/override system.
-
----
-
-# 13. CARD ORIENTATION SYSTEM
-
-Cards must be able to orient themselves according to the formation or path.
-
-Support orientation modes:
-
-### Face Camera
-
-All cards face the camera.
-
-### Follow Formation
-
-Cards orient according to their position within the formation.
-
-### Follow Path
-
-Cards align naturally with the custom path.
-
-### Tangent Orientation
-
-Cards orient according to the direction of travel.
-
-### Look at Center
-
-Cards face the center of the formation.
-
-### Look at Target
-
-Cards face a selected target.
-
-### Manual
-
-Users control card rotation independently.
-
-Allow additional rotation offsets without destroying the base orientation.
-
-Ensure rotation composition is stable and does not produce unexpected flips or discontinuities.
-
----
-
-# 14. CAMERA SYSTEM
-
-Create a simple but powerful camera control system.
-
-Support:
-
-- Perspective
-- Orthographic
-- Camera distance
-- Zoom
-- Field of view
-- Camera target
-- Camera position
-- Camera rotation
-- Orbit
-- Pan
-- Tilt
-- Reset camera
-- Focus selected card
-- Focus formation
-- Fit scene
-
-Do not confuse camera movement with card transforms.
-
-The camera controls should be easy for beginners.
-
-Advanced numerical camera properties may be placed inside an optional Advanced section.
-
-Do not make camera configuration unnecessarily complex in the first version.
-
----
-
-# 15. 3D MOTION SYSTEM
-
-Integrate with the existing MotionForge motion engine.
-
-Do not create a disconnected animation system.
-
-The 3D carousel should support:
-
-- Slide
-- Rotate
-- Orbit
-- Circular motion
-- Depth push
-- Fly-in
-- Fly-out
-- Zoom
-- Scale
-- Lift
-- Tilt
-- Flip
-- Focus transition
-- Parallax
-- Stagger
-- Spring
-- Momentum
-- Smooth interpolation
-
-## Motion parameters
-
-- Duration
-- Delay
-- Easing
-- Spring
-- Acceleration
-- Deceleration
-- Velocity
-- Momentum
-- Stagger
-- Direction
-- Distance
-- Depth
-- Rotation
-- Scale
-- Overshoot
-- Transition strength
-
-Support:
-
-- Forward
-- Reverse
-- Loop
-- Ping-pong
-- Autoplay
-- Pause
-- Resume
-- Stop
-- Reset
-- Speed control
-
-Motion must feel smooth and intentional.
-
-Avoid excessive movement that causes visual instability.
-
----
-
-# 16. NAVIGATION AND INTERACTION
-
-Implement a complete carousel interaction system.
-
-Support:
-
-- Next
-- Previous
-- Drag
-- Swipe
-- Touch
-- Mouse
-- Keyboard
-- Wheel navigation where appropriate
-- Click to focus
-- Click to navigate
-- Snap
-- Momentum
-- Inertia
-- Auto-play
-- Pause on interaction
-- Pause on hover
-- Resume behavior
-
-## Interaction configuration
-
-Allow the user to control:
-
-- Drag sensitivity
-- Swipe sensitivity
-- Momentum strength
-- Friction
-- Snap strength
-- Snap duration
-- Wheel sensitivity
-- Interaction direction
-- Auto-play speed
-- Auto-play interval
-- Loop behavior
-
-Interactions must not conflict.
-
-Use clear gesture arbitration between:
-
-- Camera orbit
-- Carousel dragging
-- Card selection
-- Viewport panning
-- Path editing
-
-Do not allow a user to accidentally rotate the camera when they intended to drag the carousel.
-
-On mobile, touch interactions must be reliable and comfortable.
-
----
-
-# 17. RESPONSIVE BUILDER UI
-
-The builder must work properly on:
-
-- Small mobile devices
-- Large mobile devices
-- Tablets
-- Laptops
-- Large desktop screens
-
-## Desktop
-
-Use a professional workspace layout:
-
-- Main 3D viewport
-- Organized control panels
-- Collapsible sidebars
-- Inspector
-- Toolbar
-- Preview controls
-
-The viewport should remain the primary focus.
-
-## Mobile
-
-Do not simply shrink the desktop layout.
-
-Use a mobile-first workspace:
-
-- 3D preview as the main area
-- Bottom control panel
-- Adjustable panel height
-- Drag-to-resize split between preview and controls
-- Organized tabs
-- Touch-friendly buttons
-- Collapsible sections
-- Scrollable settings
-- No horizontal overflow
-- Stable viewport sizing
-
-Suggested mobile tabs:
-
-- Formation
-- Layout
-- Cards
-- Motion
-- Camera
-- Interaction
-
-Use nested controls or expandable sections where appropriate.
-
-Preserve selected card and configuration state when switching tabs.
-
-Ensure the user can return to the viewport without losing context.
-
----
-
-# 18. PRESETS
-
-Create high-quality 3D carousel presets.
-
-Presets should be visually meaningful, not merely different parameter combinations that look nearly identical.
+The user should be able to target existing HTML elements using CSS selectors, configure their animation behavior, preview the result, and export production-ready animation code.
 
 Examples:
+- Reveal an existing element.
+- Move an image from one section to another.
+- Scale, rotate, fade, blur or transform elements.
+- Animate an element between two different containers.
+- Animate multiple elements simultaneously or with stagger.
+- Connect animation progress directly to scrolling.
+- Create complex multi-step animations using keyframes.
+
+Keep the interface simple, focused and intuitive.
+
+## 2. Implement Container-to-Container Element Transition
+
+This is the most important new feature.
+
+I want to animate the SAME DOM element visually from its original container into another container as the user scrolls.
+
+Example:
+
+HTML structure:
+
+```html
+<section class="section-1">
+  <div class="image-container">
+    <img class="product-image" src="product.png">
+  </div>
+</section>
+
+<section class="section-2">
+  <div class="destination-container"></div>
+</section>
+```
+
+Expected behavior:
+
+- Initially, the image appears inside `.section-1`.
+- As the user scrolls, the image smoothly travels toward `.destination-container`.
+- Its position, size, rotation, scale and other properties interpolate during the journey.
+- At the end of the animation, it visually aligns with the destination container.
+- The animation must remain smooth and reversible when scrolling backward.
+
+### Configuration
+
+Allow users to configure:
+
+**Source**
+- Source element selector.
+- Source container selector.
+- Source alignment.
+- Source position and size.
+- Optional starting transform.
+
+**Destination**
+- Destination container selector.
+- Destination alignment.
+- Destination position and size.
+- Optional ending transform.
 
-- Classic Ring
-- Cinematic Arc
-- Deep Cylinder
-- Floating Gallery
-- Spiral Gallery
-- Helix Flow
-- Infinite Tunnel
-- Sphere Gallery
-- Vertical Orbit
-- Perspective Stack
-- Depth Layers
-- Wave Gallery
-- Multi-Ring
-- Compact Showcase
-- Coverflow 3D
-- Custom Path
+**Animation**
+- Position X/Y interpolation.
+- Scale X/Y.
+- Rotation X/Y/Z where supported.
+- Opacity.
+- Skew.
+- Blur and other supported visual properties.
+- Width and height interpolation when appropriate.
+- Custom easing.
+- Scroll progress mapping.
+
+Automatically measure source and destination geometry rather than requiring users to manually calculate coordinates.
+
+## 3. Support Multiple Transition Techniques
 
-Each preset should configure:
+Do not implement every transition using the same technique. Provide suitable strategies.
+
+### A. FLIP / Transform-based transition
+- Measure the element's original and destination positions.
+- Calculate the required transformation.
+- Animate using transforms.
+- Preserve the original DOM structure.
+- Support continuous scroll scrubbing and reverse playback.
+
+### B. Overlay / Shared-element transition
+- Create a temporary visual representation when necessary.
+- Animate it between source and destination geometry.
+- Preserve the original element's identity and state.
+- Ensure the original and temporary representations do not appear simultaneously.
+- Restore the original visual state correctly after the transition.
 
-- Formation
-- Card positioning
-- Spacing
-- Orientation
-- Depth
-- Camera
-- Active state
-- Motion profile
-- Interaction defaults
+### C. Actual DOM reparenting
+- Optionally support moving an element into its destination container.
+- Preserve event behavior and relevant element state.
+- Handle CSS inheritance, positioning, stacking contexts and layout changes.
+- Provide a safe cleanup and restoration strategy.
+- Do not use reparenting as the default approach.
+
+The user should be able to choose the appropriate strategy where supported. Clearly explain limitations.
+
+## 4. Multiple Element Transitions
+
+Support animating multiple elements between containers.
+
+Examples:
+- Three product images move from one section into three destination cards.
+- A heading moves into another content area.
+- An image moves while a title fades and a button scales.
+- Several elements transition with independent timing.
+
+Features:
+- Individual element configuration.
+- Shared scroll trigger.
+- Independent animation progress where needed.
+- Stagger and sequential delays.
+- Group selection and editing.
+- Individual and group preview.
+- Different source and destination containers per element.
+
+## 5. Additional Animation Methods
+
+Extend the existing animation builder with a simple animation-method selection.
+
+Support:
+
+1. From / To – animate between property values.
+2. Keyframes – create multiple animation states.
+3. Container-to-Container – move an element visually between containers.
+4. Scroll-linked – connect progress directly to scrolling.
+5. Reveal – fade, slide, scale, blur and clip-path reveals.
+6. Path-based – animate along SVG paths.
+7. Class-state transition – interpolate supported computed styles between two CSS class states.
+8. Stagger – animate multiple elements with controlled delays.
 
-Presets should remain editable after loading.
+Do not confuse class-state transitions with container-to-container movement. They are separate features.
 
-Applying a preset must not unnecessarily destroy unrelated project settings.
-
-Allow users to save their own configurations as custom presets if the existing preset architecture supports this cleanly.
-
----
-
-# 19. LIVE PREVIEW
-
-The 3D preview must be genuinely interactive.
-
-Users must be able to:
-
-- Navigate cards
-- Drag
-- Swipe
-- Rotate camera
-- Select cards
-- Modify settings
-- Preview active states
-- Preview motion
-- Test autoplay
-- Reset preview
-
-Changes should update the preview in real time.
-
-Avoid expensive complete scene recreation after every small input.
-
-Use appropriate batching, caching, and controlled updates.
-
-The preview must remain responsive while users modify:
-
-- Card count
-- Formation
-- Spacing
-- Dimensions
-- XYZ positions
-- Rotation
-- Scale
-- Motion
-- Camera
+## 6. Element Targeting and Preview
+
+Provide two targeting approaches:
+
+- Manual CSS selector input.
+- Visual selection from an imported or connected webpage preview, if the existing preview architecture supports it.
 
----
+Users should be able to identify:
+- Element selector.
+- Source container.
+- Destination container.
+- Current element geometry.
+- Animation start and end positions.
 
-# 20. PERFORMANCE REQUIREMENTS
+Do not require users to build their website inside Motion-Forge.
 
-Performance is a major priority.
+If the existing preview iframe can load imported HTML or a webpage, extend it carefully. Do not compromise iframe isolation or security.
 
-The builder should remain responsive when working with many cards.
+## 7. Scroll Animation Controls
 
-Implement appropriate optimizations:
+Provide intuitive controls for:
 
-- Avoid unnecessary React re-renders
-- Avoid rebuilding the entire 3D scene unnecessarily
-- Reuse render objects where practical
-- Cache computed geometry
-- Cache path sampling
-- Avoid redundant transform calculations
-- Use efficient animation loops
-- Stop rendering when idle where appropriate
-- Avoid unnecessary event listeners
-- Clean up resources
-- Dispose of unused geometry and materials
-- Avoid memory leaks
-- Optimize pointer interactions
-- Separate editor-only overhead from export runtime
-- Use adaptive quality where appropriate
-- Avoid heavy post-processing unless necessary
+- Trigger element.
+- Start trigger position.
+- End trigger position.
+- Scroll progress.
+- Scrub mode.
+- Reverse on scroll up.
+- Once / repeat.
+- Pinning where supported.
+- Easing.
+- Animation duration for time-driven animations.
+- Start and end offsets.
 
-Do not sacrifice correctness for premature optimization.
+For container-to-container transitions, automatically calculate the relevant scroll range from the source and destination sections, while allowing manual adjustment.
 
-Profile expensive areas and optimize based on evidence.
+## 8. Animation Preview
 
----
+The preview must support:
+- Play and pause.
+- Reset.
+- Forward and reverse.
+- Manual progress scrubbing.
+- Scroll simulation.
+- Real-time geometry measurement.
+- Resize and responsive testing.
+
+For scroll-linked transitions, preview progress should accurately represent the relationship between scrolling and animation state.
+
+## 9. Runtime and Performance
+
+This feature must be production-quality.
+
+Requirements:
+- Use requestAnimationFrame efficiently.
+- Avoid repeated expensive layout calculations.
+- Cache geometry and recalculate when necessary.
+- Use ResizeObserver and appropriate scroll/resize handling.
+- Avoid unnecessary DOM mutations.
+- Avoid layout thrashing.
+- Prefer compositor-friendly transforms and opacity.
+- Correctly handle nested scrolling containers.
+- Handle sticky and fixed positioning.
+- Handle responsive layout changes.
+- Prevent flickering, jumping and incorrect transform accumulation.
+- Clean up observers, listeners and temporary elements.
+- Correctly handle interrupted animations and reverse scrolling.
 
-# 21. EXPORT SYSTEM INTEGRATION
+Do not introduce unnecessary dependencies or replace the existing runtime without a strong technical reason.
 
-The 3D carousel must integrate with the existing MotionForge export compiler.
+## 10. Export System
 
-Do not create a completely separate export system.
+The export must reproduce the actual animation, not a baked screenshot or pre-rendered video.
 
-Support the existing export formats wherever the current architecture allows:
+Support:
+- Vanilla JavaScript.
+- HTML/CSS/JS standalone export.
+- React integration.
+- Existing supported export formats.
 
-- Standalone HTML
-- CSS
-- JavaScript
-- React
-- JSON
-- Media exports where supported
+For container-to-container transitions:
+- Export the necessary selectors and configuration.
+- Include geometry calculation and responsive recalculation.
+- Include scroll synchronization.
+- Include temporary overlay management when required.
+- Include proper cleanup.
+- Preserve the original DOM structure unless the user explicitly chooses reparenting.
 
-## Export requirements
+Generated code must be clean, optimized, reusable and independent of the Animation Studio editor.
 
-Export must preserve:
+## 11. UI Design
 
-- Card order
-- Formation
-- Position
-- Rotation
-- Scale
-- Dimensions
-- Spacing
-- Alignment
-- Individual overrides
-- Active card styling
-- Neighbor styling
-- Orientation
-- Navigation
-- Drag behavior
-- Snap
-- Momentum
-- Autoplay
-- Transitions
-- Responsive behavior
+Do not over-engineer the interface.
 
-The exported carousel must not depend on the editor viewport or editor-specific code.
+Keep the current Animation Studio design language and simplify the workflow around:
 
-Do not ship the complete 3D editor into the final exported carousel.
+1. Select element.
+2. Choose animation method.
+3. Set source and destination if needed.
+4. Configure animation properties.
+5. Choose trigger.
+6. Preview.
+7. Export.
 
-The exported runtime should contain only what the generated carousel actually needs.
+Do not add an unnecessarily complicated graph editor, node-based system, complex nested timeline or excessive panels.
 
-## Export optimization
+Keep advanced options available in collapsible sections.
 
-- Remove unused features
-- Avoid unnecessary dependencies
-- Avoid editor UI code
-- Minimize runtime overhead
-- Optimize initialization
-- Optimize animation loops
-- Avoid continuous rendering while idle where possible
-- Preserve responsive behavior
-- Support reduced motion
-- Provide clear diagnostics
+## 12. Architecture and Compatibility
 
-The export compiler should correctly identify which 3D features are required and generate the appropriate runtime.
+Before implementation:
 
-Do not bypass the existing export compiler simply to make 3D export easier.
+- Inspect all existing Animation Studio files.
+- Understand the existing project schema and runtime.
+- Identify reusable trigger, interpolation, timeline, preview and export functionality.
+- Identify conflicts with existing animation features.
+- Plan the smallest clean architectural extension.
 
----
+Preserve existing:
+- Animations and projects.
+- Timeline functionality.
+- Existing triggers.
+- Easing and interpolation.
+- Responsive overrides.
+- Export formats.
+- Preview communication.
+- Existing UI workflows.
 
-# 22. CONFIGURATION AND DATA ARCHITECTURE
+Extend project schemas with backward-compatible defaults and migrations where necessary.
 
-Create a robust configuration model for the 3D carousel.
+Do not break existing saved projects.
 
-Avoid tightly coupling viewport objects to the saved project configuration.
+## 13. Testing and Acceptance Criteria
 
-Keep editor state separate from exportable carousel configuration where appropriate.
+Test the following scenarios:
 
-The data model should support:
+1. An image moves from Section 1 to Section 2 during scrolling.
+2. The image smoothly returns when scrolling backward.
+3. The image reaches the exact destination geometry.
+4. The transition works when source and destination have different dimensions.
+5. Multiple elements transition simultaneously.
+6. Multiple elements transition with stagger.
+7. Nested containers and transformed parents work correctly.
+8. Sticky and fixed elements behave predictably.
+9. Resizing the viewport recalculates geometry correctly.
+10. Interrupted scrolling does not cause jumps or flickering.
+11. The exported code reproduces the preview.
+12. Existing Animation Studio projects continue working.
 
-- Formation
-- Global layout
-- Card transforms
-- Card dimensions
-- Global style
-- Card states
-- Individual overrides
-- Orientation
-- Custom path
-- Camera
-- Motion
-- Interaction
-- Responsive settings
+Replace weak or meaningless tests with real behavioral assertions.
 
-Use sensible defaults.
+## Final Direction
 
-Configuration must be:
+Build this as an extension of the existing Motion-Forge Animation Studio, not as a separate website builder.
 
-- Serializable
-- Validatable
-- Versionable
-- Migratable
-- Backward-compatible
-- Deterministic
+The most important experience is:
 
-Avoid storing redundant calculated values when they can be derived reliably.
+I select an existing image, choose its source container and destination container, select scroll as the trigger, and immediately see that image travel between those two sections as I scroll.
 
-Ensure global configuration changes and individual overrides resolve consistently.
+Make this functionality reliable, intuitive, responsive and exportable.
 
-Create migration support if the new configuration affects existing project data.
-
----
-
-# 23. UNDO, REDO, AND EDITING RELIABILITY
-
-The 3D builder must integrate with the existing undo/redo system if available.
-
-Users should be able to undo:
-
-- Formation changes
-- Card movement
-- Rotation
-- Scaling
-- Dimension changes
-- Layout changes
-- Path edits
-- Card overrides
-- State styling changes
-
-Do not generate hundreds of undo entries during a single drag.
-
-Treat continuous interactions appropriately, grouping them into meaningful editing actions.
-
-Ensure undo/redo restores both the data and preview correctly.
-
----
-
-# 24. ACCESSIBILITY AND USABILITY
-
-Provide:
-
-- Keyboard-accessible controls
-- Focus states
-- Accessible labels
-- Clear selected-card indicators
-- Tooltips
-- Sensible defaults
-- Numeric controls
-- Slider/input synchronization
-- Reset controls
-- Undo/redo
-- Responsive controls
-- Reduced-motion support
-
-Do not require users to operate every feature with a mouse.
-
-Make numeric controls easy to edit without accidentally changing values.
-
----
-
-# 25. TESTING REQUIREMENTS
-
-Do not consider the implementation complete simply because the UI renders.
-
-Test the underlying behavior.
-
-## Formation tests
-
-- All formations generate valid positions
-- Different card counts work
-- Formation parameters work
-- No NaN or Infinity coordinates
-- Formation resets correctly
-- Formation changes preserve intended settings
-
-## Layout tests
-
-- Uniform dimensions work
-- Gap behaves correctly
-- Alignment behaves correctly
-- Distribution behaves correctly
-- Global layout updates synchronized cards
-- Individual overrides are preserved
-- Reset-to-inherited works
-
-## Transform tests
-
-- XYZ controls work
-- Rotation works
-- Scale works
-- Gizmos update values
-- Numeric input updates viewport
-- Viewport movement updates inspector
-- Copy/paste transforms work
-- Reset transforms works
-
-## Custom path tests
-
-- Points can be created
-- Points can be edited
-- Points can be deleted
-- Paths can be reversed
-- Curves remain stable
-- Cards distribute uniformly
-- Path changes update cards
-- Depth editing works
-- Closed paths work correctly
-
-## Card state tests
-
-- Active card styling works
-- Neighbor styling works
-- Distant card styling works
-- Properties can be independently enabled
-- Navigation updates states correctly
-- Individual overrides do not unexpectedly affect other cards
-
-## Interaction tests
-
-- Next/previous
-- Drag
-- Swipe
-- Momentum
-- Snap
-- Autoplay
-- Pause/resume
-- Loop
-- Keyboard
-- Rapid interactions
-- Gesture conflicts
-
-## Export tests
-
-- Generated code is valid
-- Exports preserve card positions
-- Exports preserve dimensions
-- Exports preserve styles
-- Exports preserve active states
-- Exports preserve motion
-- Exports preserve interactions
-- Responsive exports work
-- Reduced motion works
-- No editor-only code is unnecessarily included
-
----
-
-# 26. VISUAL QA
-
-Inspect the actual preview and exported carousel.
-
-Verify:
-
-- Cards are not unintentionally clipped
-- Z-index is correct
-- Perspective is correct
-- Card orientation is stable
-- Card spacing is consistent
-- Active card is visible
-- Cards do not unexpectedly flip
-- Shadows render properly
-- Depth transitions are smooth
-- No severe flickering
-- No transform conflicts
-- No unexpected layout shifts
-- No mobile overflow
-- Camera controls are usable
-- Viewport selection is clear
-- Custom paths remain editable
-- Large card collections remain responsive
-
-Test both visually and functionally.
-
----
-
-# 27. IMPLEMENTATION STRATEGY
-
-Implement incrementally. Do not attempt to build everything in one uncontrolled rewrite.
-
-## PHASE 1 — FOUNDATION AND ARCHITECTURE
-
-- Audit existing architecture
-- Identify reusable systems
-- Design the 3D carousel configuration
-- Establish integration points
-- Implement the dedicated 3D workspace
-- Implement the viewport
-- Implement selection
-- Implement basic camera navigation
-- Ensure the existing application remains functional
-
-## PHASE 2 — FORMATION ENGINE
-
-Implement and validate:
-
-- Linear
-- Arc
-- Ring
-- Circle
-- Cylinder
-- Spiral
-- Helix
-- Tunnel
-- Sphere where practical
-- Grid
-- Stack
-- Custom path
-
-Ensure the formation engine is modular and does not contain UI dependencies.
-
-## PHASE 3 — GLOBAL CARD LAYOUT
-
-Implement:
-
-- Width
-- Height
-- Aspect ratio
-- Gap
-- Padding
-- Spacing
-- Alignment
-- Distribution
-- Depth spacing
-- Uniform synchronization
-
-## PHASE 4 — XYZ TRANSFORM EDITOR
-
-Implement:
-
-- Position
-- Rotation
-- Scale
-- Width
-- Height
-- Gizmos
-- Numeric input
-- Individual selection
-- Transform overrides
-- Copy/paste/reset
-
-## PHASE 5 — CUSTOM PATH EDITOR
-
-Implement:
-
-- Point creation
-- Editable points
-- Curve smoothing
-- Bezier controls where practical
-- Depth editing
-- Path presets
-- Uniform path distribution
-- Reverse path
-- Closed paths
-
-Keep the initial path editor intentionally simple and reliable.
-
-## PHASE 6 — CARD STYLE AND STATE SYSTEM
-
-Implement:
-
-- Global card style
-- Active card
-- Previous/next
-- Near cards
-- Distant cards
-- Independent property toggles
-- Individual card overrides
-- Inheritance
-- Reset-to-inherited
-
-## PHASE 7 — MOTION AND INTERACTION
-
-Integrate:
-
-- Navigation
-- Drag
-- Swipe
-- Snap
-- Momentum
-- Autoplay
-- Transition presets
-- Easing
-- Spring
-- Interaction settings
-
-## PHASE 8 — RESPONSIVE UI
-
-Complete:
-
-- Desktop workspace
-- Tablet layout
-- Mobile workspace
-- Adjustable bottom panel
-- Responsive inspector
-- Touch controls
-- Organized mobile tabs
-
-## PHASE 9 — EXPORT COMPILER
-
-Integrate the 3D carousel into the existing export architecture.
-
-Optimize the generated runtime and preserve functionality.
-
-## PHASE 10 — VERIFICATION AND POLISH
-
-- Run tests
-- Run type checks
-- Run lint
-- Run production build
-- Fix regressions
-- Inspect browser preview
-- Test mobile
-- Test export
-- Test existing 2D functionality
-- Test existing presets
-- Test undo/redo
-- Test performance
-
-Do not skip verification steps.
-
----
-
-# 28. IMPORTANT UI/UX PRINCIPLES
-
-Follow these principles throughout the implementation.
-
-### Visual-first
-
-The 3D viewport is the main workspace. Users should spend more time interacting with the scene than reading settings.
-
-### Consistent by default
-
-All cards share dimensions, style, spacing, alignment, and behavior unless the user explicitly changes them.
-
-### Powerful without clutter
-
-Advanced controls should exist but remain organized and hidden until relevant.
-
-### Direct manipulation
-
-Whenever practical, users should manipulate cards directly in the viewport rather than navigating through menus.
-
-### Predictable
-
-Changing one property must not unexpectedly alter unrelated properties.
-
-### Reversible
-
-Every important modification should be resettable and undoable.
-
-### Responsive
-
-Mobile must be designed as a real editing environment, not a reduced desktop layout.
-
-### Modular
-
-Formation, layout, transforms, card states, motion, interaction, camera, and export should have clear responsibilities.
-
-### Performance-conscious
-
-Avoid unnecessary rendering, scene rebuilding, and memory allocations.
-
-### Production-oriented
-
-The builder must generate real working carousels, not merely attractive previews.
-
----
-
-# 29. WHAT NOT TO DO
-
-Do not:
-
-- Rewrite the entire MotionForge application
-- Replace the existing motion engine
-- Create a separate disconnected 3D engine
-- Duplicate existing formation or interaction logic
-- Create a full Blender-like 3D editor
-- Overcomplicate the path editor
-- Make every card require individual configuration
-- Hardcode card positions for presets
-- Hardcode active-card behavior
-- Use inconsistent transform systems
-- Allow multiple systems to overwrite each other's transforms
-- Ignore responsive behavior
-- Ignore export compatibility
-- Create fake controls that do nothing
-- Implement placeholder buttons
-- Leave unfinished features disguised as working features
-- Use excessive animation or visual effects that reduce usability
-- Sacrifice performance for unnecessary visual complexity
-
----
-
-# 30. FINAL ACCEPTANCE CRITERIA
-
-The implementation is considered successful only when a user can:
-
-1. Open the dedicated 3D carousel builder.
-2. Choose a formation or preset.
-3. Generate a working spatial carousel.
-4. Adjust card dimensions globally.
-5. Control gap, spacing, alignment, and distribution.
-6. Keep all cards synchronized by default.
-7. Select a card in the viewport.
-8. Edit its X, Y, and Z position.
-9. Edit its rotation and scale.
-10. Override an individual card's dimensions.
-11. Reset individual properties back to global inheritance.
-12. Create a custom 3D path.
-13. Edit path points.
-14. Distribute cards uniformly along the path.
-15. Adjust card orientation.
-16. Style the active card independently.
-17. Control neighboring card states.
-18. Rotate, pan, and zoom the camera.
-19. Preview navigation, dragging, momentum, and transitions.
-20. Use the builder comfortably on mobile.
-21. Export a working optimized carousel.
-22. Reopen and edit saved configurations without losing data.
-23. Undo and redo important operations.
-24. Continue using the existing MotionForge 2D builder without regressions.
-
----
-
-# FINAL INSTRUCTION
-
-Start by auditing the current MotionForge repository and identifying its existing 3D capabilities.
-
-Then produce a concise implementation plan based on the actual codebase.
-
-After the audit, proceed with implementation in logical phases. Do not stop after writing a plan unless a genuine architectural blocker requires clarification.
-
-Prioritize the foundational systems in the following order:
-
-1. 3D viewport
-2. Formation system
-3. Global layout and synchronized cards
-4. Individual XYZ control
-5. Custom path
-6. Card orientation and state styling
-7. Motion and interactions
-8. Responsive UI
-9. Export integration
-10. Testing and optimization
-
-The most important feature is not the number of formations or animation presets.
-
-The most important feature is giving users the ability to create their desired 3D carousel formation, control every card precisely, maintain consistent card styling and alignment automatically, and customize individual cards only when needed.
-
-Build this as a professional, cohesive extension of MotionForge's existing architecture — not a disconnected prototype.
-
-Audit first. Reuse intelligently. Implement incrementally. Verify everything.
+Do not sacrifice simplicity for excessive features. Prioritize a polished core implementation over a large collection of unfinished options.

@@ -53,6 +53,25 @@ export type ScrollConfig = {
   refresh: { resize: boolean; fonts: boolean; images: boolean; mutations: boolean };
 };
 
+export type AnimationMethod = 'keyframes' | 'container';
+export type ContainerAlignment = 'start' | 'center' | 'end';
+export type ContainerTransitionConfig = {
+  enabled: boolean;
+  strategy: 'flip' | 'overlay';
+  source: {
+    container: string | null; alignment: ContainerAlignment; offsetX: number; offsetY: number;
+    width: number | null; height: number | null;
+  };
+  destination: {
+    container: string | null; alignment: ContainerAlignment; offsetX: number; offsetY: number;
+    width: number | null; height: number | null;
+  };
+  startTransform: { translateX: number; translateY: number; scaleX: number; scaleY: number; rotateZ: number; opacity: number };
+  endTransform: { translateX: number; translateY: number; scaleX: number; scaleY: number; rotateZ: number; opacity: number };
+  preserveAspectRatio: boolean;
+  autoRange: boolean;
+};
+
 export type StaggerFrom = 'start' | 'end' | 'center' | 'edges' | 'random' | 'custom' | number;
 /** `each` is milliseconds between neighbours for time-based animations and a fraction of the scroll range for scroll ones. */
 export type Stagger = { each: number; amount?: number; from: StaggerFrom; direction: 'forward' | 'reverse'; grid?: { cols: number; rows: number } | null; order?: number[]; seed?: number; ease?: EasingSpec };
@@ -73,6 +92,8 @@ export type Animation = {
   id: string; name: string; targetId: string; driver: DriverId; enabled: boolean;
   timelineId: string;
   tracks: Track[]; timing: Timing; scroll?: ScrollConfig;
+  method?: AnimationMethod;
+  containerTransition?: ContainerTransitionConfig;
   stagger: Stagger | null; text: TextSplit | null;
   priority: number; composition: Composition; weight: number;
   reducedMotion: ReducedMotionMode;

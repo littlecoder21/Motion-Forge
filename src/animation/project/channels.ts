@@ -38,6 +38,8 @@ export const CHANNELS: ChannelMeta[] = [
   { id: 'clipCircle', label: 'Circle reveal', group: 'clip', def: 150, unit: '%', min: 0, max: 200, step: 1 },
   { id: 'clipX', label: 'Circle X', group: 'clip', def: 50, unit: '%', step: 1 },
   { id: 'clipY', label: 'Circle Y', group: 'clip', def: 50, unit: '%', step: 1 },
+  { id: 'width', label: 'Width', group: 'style', def: null, unit: 'px', min: 0, step: 1 },
+  { id: 'height', label: 'Height', group: 'style', def: null, unit: 'px', min: 0, step: 1 },
   { id: 'borderRadius', label: 'Border radius', group: 'style', def: 0, unit: 'px', min: 0, step: 1 },
   { id: 'backgroundColor', label: 'Background', group: 'style', def: null, unit: '', step: 1, color: true },
   { id: 'color', label: 'Text color', group: 'style', def: null, unit: '', step: 1, color: true },

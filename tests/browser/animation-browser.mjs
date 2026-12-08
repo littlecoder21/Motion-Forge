@@ -13,6 +13,11 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
  #hs{height:100vh;overflow:hidden} #strip{display:flex;width:max-content} .panel{width:100vw;height:100vh;flex:none}
  #stk{height:2000px} #stkel{height:80px;width:200px;background:#ccc} #scroller{height:300px;overflow:auto;width:400px} #scroller-in{height:1500px;position:relative} #sc-item{position:absolute;top:600px;height:100px;width:100px}
  #title{width:260px}
+ #transition-gap{height:600px}
+ #transition-source,#transition-destination{height:300px}
+ #transition-source{overflow:hidden}
+ .moving{position:absolute;left:30px;top:50px;width:100px;height:50px;background:#f06}
+ #transition-destination{width:240px}
 </style></head><body>
  <section id="hero"><h1 id="title">Hello brave new <em>world</em> again</h1></section>
  <section id="story"><div id="card" style="width:200px;height:100px;margin-top:300px">card</div><div id="fadein" style="margin-top:100px;height:60px">fade</div></section>
@@ -22,13 +27,17 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
  <section id="hs"><div id="strip"><div class="panel">1</div><div class="panel">2</div><div class="panel">3</div><div class="panel">4</div></div></section>
  <section id="stk"><div id="stkel">sticky</div></section>
  <div id="scroller"><div id="scroller-in"><div id="sc-item">item</div></div></div>
- <section style="height:50vh"></section>
+ <section id="transition-gap"></section>
+ <section id="transition-source"><div id="moving" class="moving" style="position:absolute;left:30px;top:50px;width:100px;height:50px;z-index:4;pointer-events:auto"></div><div id="moving-2" class="moving" style="top:120px"></div></section>
+ <section id="transition-gap-2" style="height:500px"></section>
+ <section id="transition-destination"></section>
 </body></html>`;
 
 const tg = (id, selector, kind = 'element') => ({ id, name: id, kind, selector });
 const track = (property, a, b) => ({ property, keyframes: [{ t: 0, v: a }, { t: 1, v: b }] });
 const targets = [tg('card', '#card'), tg('fade', '#fadein'), tg('pinned', '#pinned', 'section'), tg('inner', '#pin-inner'), tg('late', '#late'), tg('strip', '#strip'), tg('hsSec', '#hs', 'section'),
-  tg('stkSec', '#stk', 'section'), tg('stkEl', '#stkel'), tg('title', '#title'), tg('scItem', '#sc-item')];
+  tg('stkSec', '#stk', 'section'), tg('stkEl', '#stkel'), tg('title', '#title'), tg('scItem', '#sc-item'),
+  tg('moving', '#moving'), tg('movingGroup', '.moving', 'selector')];
 
 let browser, failures = 0, passed = 0;
 async function check(name, fn) {
@@ -164,6 +173,90 @@ await check('nested scroller: container option scrolls and measures inside the e
   const t = await open([scrub('n', 'scItem', [track('translateX', 0, 100)], { container: '#scroller', start: { trigger: 0, viewport: 1, offset: 0 }, end: { mode: 'position', trigger: 1, viewport: 0, offset: 0 } })]);
   const r = await t.page.evaluate(() => window.__engine.getScrollRange('n')); near(r.start, 600 - 300, 1.5); near(r.end, 700, 1.5);
   await t.page.evaluate(() => { document.querySelector('#scroller').scrollTop = 500; }); await frames(t.page, 3); near((await state(t.page)).animations.n.progress, (500 - r.start) / (r.end - r.start), 0.02); await t.close();
+});
+
+await check('container transition: FLIP aligns the same element to destination geometry and reverses on scroll up', async () => {
+  const ct = {
+    enabled: true, strategy: 'flip',
+    source: { container: '#transition-source', alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    destination: { container: '#transition-destination', alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    startTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    endTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    preserveAspectRatio: true, autoRange: true
+  };
+  const t = await open([scrub('move', 'moving', [], {}, { method: 'container', containerTransition: ct })]);
+  const range = await t.page.evaluate(() => window.__engine.getScrollRange('move'));
+  await scrollTo(t.page, Math.round(range.start));
+  const start = await t.page.evaluate(() => {
+    const r = document.querySelector('#moving').getBoundingClientRect(), c = document.querySelector('#transition-source').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, cx: c.left + c.width / 2, cy: c.top + c.height / 2 };
+  });
+  near(start.x, start.cx, 1, 'source alignment'); near(start.y, start.cy, 1, 'source alignment');
+  await scrollTo(t.page, Math.round(range.end));
+  const end = await t.page.evaluate(() => {
+    const r = document.querySelector('#moving').getBoundingClientRect(), c = document.querySelector('#transition-destination').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, cx: c.left + c.width / 2, cy: c.top + c.height / 2, w: r.width, h: r.height };
+  });
+  near(end.x, end.cx, 1, 'destination center'); near(end.y, end.cy, 1, 'destination center'); near(end.w, 240, 1); near(end.h, 120, 1);
+  assert.equal(await t.page.evaluate(() => document.querySelectorAll('#moving').length), 1, 'the original DOM element is moved, not replaced');
+  await scrollTo(t.page, Math.round(range.start));
+  const back = await t.page.evaluate(() => { const r = document.querySelector('#moving').getBoundingClientRect(), c = document.querySelector('#transition-source').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, c.left + c.width / 2, c.top + c.height / 2]; });
+  near(back[0], back[2], 1, 'reverse returns to source'); near(back[1], back[3], 1, 'reverse returns to source');
+  await t.page.evaluate(() => window.__engine.destroy());
+  assert.deepEqual(await snapshot(t.page), t.pristine, 'destroy restores author DOM and inline styles');
+  assert.deepEqual(t.errors, []); await t.close();
+});
+
+await check('container transition: multiple targets stagger independently and refreshes geometry after resize', async () => {
+  const ct = {
+    enabled: true, strategy: 'flip',
+    source: { container: null, alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    destination: { container: '#transition-destination', alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    startTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    endTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    preserveAspectRatio: true, autoRange: true
+  };
+  const t = await open([scrub('many', 'movingGroup', [], {}, { method: 'container', containerTransition: ct, stagger: { each: 0.5, from: 'start', direction: 'forward' } })]);
+  const range = await t.page.evaluate(() => window.__engine.getScrollRange('many'));
+  await scrollTo(t.page, Math.round(range.start + (range.end - range.start) * 0.6));
+  const positions = await t.page.evaluate(() => {
+    const d = document.querySelector('#transition-destination').getBoundingClientRect();
+    return [...document.querySelectorAll('.moving')].map((e) => {
+      const r = e.getBoundingClientRect(), targetY = d.top + d.height / 2;
+      return Math.abs(targetY - (r.top + r.height / 2));
+    });
+  });
+  assert.ok(positions[0] < positions[1], `first target advances ahead of the second: ${positions}`);
+  await t.page.evaluate(() => { document.querySelector('#transition-destination').style.width = '320px'; window.__engine.refresh(); });
+  const refreshed = await t.page.evaluate(() => window.__engine.getScrollRange('many'));
+  await scrollTo(t.page, Math.round(refreshed.end));
+  const size = await t.page.locator('#moving').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+  near(size[0], 320, 1, 'destination remeasured after resize'); near(size[1], 160, 1);
+  assert.deepEqual(t.errors, []); await t.close();
+});
+
+await check('container transition: overlay has one visual copy and restores it when reversed or destroyed', async () => {
+  const ct = {
+    enabled: true, strategy: 'overlay',
+    source: { container: null, alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    destination: { container: '#transition-destination', alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+    startTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    endTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+    preserveAspectRatio: true, autoRange: true
+  };
+  const t = await open([scrub('overlay', 'moving', [], {}, { method: 'container', containerTransition: ct })]);
+  const range = await t.page.evaluate(() => window.__engine.getScrollRange('overlay'));
+  await scrollTo(t.page, Math.round((range.start + range.end) / 2));
+  assert.equal(await t.page.locator('[data-mf-transition-overlay]#moving').count(), 1);
+  assert.equal(await inline(t.page, '#moving', 'visibility'), 'hidden');
+  await scrollTo(t.page, Math.round(range.start));
+  assert.equal(await t.page.locator('[data-mf-transition-overlay]#moving').count(), 0, 'overlay is removed on reverse');
+  assert.equal(await inline(t.page, '#moving', 'visibility'), '');
+  await scrollTo(t.page, Math.round(range.end));
+  await t.page.evaluate(() => window.__engine.destroy());
+  assert.deepEqual(await snapshot(t.page), t.pristine);
+  assert.equal(await t.page.locator('[data-mf-transition-overlay]#moving').count(), 0);
+  assert.deepEqual(t.errors, []); await t.close();
 });
 
 await check('text: chars / words / lines keep semantics, animate per unit and revert exactly', async () => {

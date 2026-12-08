@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Animation, DeepPartial, EasingSpec, ScrollAnchor, ScrollConfig, Stagger, Target, TargetKind, Timeline } from '../project/types';
 import { CHANNELS, GROUP_LABEL, channelMeta, isVarChannel, type ChannelGroup } from '../project/channels';
-import { scrollDefaultsFor } from '../project/defaults';
+import { defaultContainerTransition, scrollDefaultsFor } from '../project/defaults';
 import * as ops from '../project/ops';
 import { validateProject } from '../project/schema';
 import { EasingEditor } from './EasingEditor';
@@ -101,6 +101,7 @@ function AnimationInspector({ studio, a }: { studio: Studio; a: Animation }) {
       <Section title="Animation">
         <Row label="Name"><Text value={a.name} onChange={(name) => upd({ name })} /></Row>
         <Row label="Driver"><span className="ams-pill"><Icon name={raf ? 'clock' : 'scroll'} size={12} />{raf ? 'Time-based' : 'Scroll-driven'}</span></Row>
+        <Row label="Method"><Select value={a.method ?? 'keyframes'} onChange={(method) => upd(method === 'container' ? { method, containerTransition: a.containerTransition ?? defaultContainerTransition(), driver: 'scroll', scroll: sc ?? scrollDefaultsFor('scrub') } : { method, containerTransition: undefined })} options={[{ value: 'keyframes', label: 'Keyframes' }, { value: 'container', label: 'Container transition' }]} /></Row>
         <Row label="Target"><Select value={a.targetId} onChange={(targetId) => upd({ targetId })} options={project.targets.map((t) => ({ value: t.id, label: t.name }))} /></Row>
         <Row label="Enabled"><Toggle value={a.enabled} onChange={(enabled) => upd({ enabled })} label="Enabled" /></Row>
         {raf && <Row label="Timeline"><Select value={a.timelineId} onChange={(timelineId) => upd({ timelineId })} options={project.timelines.map((t) => ({ value: t.id, label: t.name }))} /></Row>}
@@ -111,6 +112,7 @@ function AnimationInspector({ studio, a }: { studio: Studio; a: Animation }) {
       </Section>
 
       {sc && <ScrollSection a={a} sc={sc} studio={studio} upd={upd} />}
+      {(a.method === 'container' || a.containerTransition) && <ContainerTransitionSection a={a} studio={studio} upd={upd} />}
 
       <Section title="Properties" badge={a.tracks.length} actions={<AddProperty a={a} studio={studio} />}>
         {sc?.mode === 'horizontal' && <Note>The strip’s sideways movement is generated from the page layout. Tracks here add to it.</Note>}
@@ -235,6 +237,51 @@ function StaggerSection({ a, upd }: { a: Animation; upd: (patch: ops.AnimationPa
   );
 }
 
+function ContainerTransitionSection({ a, studio, upd }: { a: Animation; studio: Studio; upd: (patch: ops.AnimationPatch, key?: string) => void }) {
+  const ct = a.containerTransition ?? defaultContainerTransition();
+  const set = (next: typeof ct) => {
+    studio.commit((p) => ops.updateAnimation(p, a.id, { method: 'container', containerTransition: next }), `ct:${a.id}`);
+  };
+  return (
+    <Section title="Container transition" defaultOpen badge={ct.strategy.toUpperCase()}>
+      <Note>Geometry is measured from the live page and recalculated on resize. The FLIP method keeps the original DOM element.</Note>
+      <Row label="Strategy" hint="FLIP moves the original element with transforms. Overlay animates a temporary visual copy."><Select value={ct.strategy} onChange={(strategy) => set({ ...ct, strategy })} options={[{ value: 'flip', label: 'FLIP / transform' }, { value: 'overlay', label: 'Overlay / shared element' }]} /></Row>
+      <Row label="Source container"><Text mono value={ct.source.container ?? ''} placeholder=".source-section" onChange={(container) => set({ ...ct, source: { ...ct.source, container: container.trim() || null } })} /></Row>
+      <Row label="Source alignment"><Select value={ct.source.alignment} onChange={(alignment) => set({ ...ct, source: { ...ct.source, alignment } })} options={[{ value: 'start', label: 'Start' }, { value: 'center', label: 'Center' }, { value: 'end', label: 'End' }]} /></Row>
+      <Row label="Source offset X"><Num value={ct.source.offsetX} unit="px" onChange={(offsetX) => set({ ...ct, source: { ...ct.source, offsetX } })} /></Row>
+      <Row label="Source offset Y"><Num value={ct.source.offsetY} unit="px" onChange={(offsetY) => set({ ...ct, source: { ...ct.source, offsetY } })} /></Row>
+      <Row label="Source width"><Num value={ct.source.width ?? 0} unit="px" min={0} onChange={(width) => set({ ...ct, source: { ...ct.source, width: width || null } })} /></Row>
+      <Row label="Source height"><Num value={ct.source.height ?? 0} unit="px" min={0} onChange={(height) => set({ ...ct, source: { ...ct.source, height: height || null } })} /></Row>
+      <Row label="Destination container"><Text mono value={ct.destination.container ?? ''} placeholder=".destination-card" onChange={(container) => set({ ...ct, destination: { ...ct.destination, container: container.trim() || null } })} /></Row>
+      {!ct.destination.container && <Note tone="warn">Set a destination selector before previewing or exporting this transition.</Note>}
+      <Row label="Destination alignment"><Select value={ct.destination.alignment} onChange={(alignment) => set({ ...ct, destination: { ...ct.destination, alignment } })} options={[{ value: 'start', label: 'Start' }, { value: 'center', label: 'Center' }, { value: 'end', label: 'End' }]} /></Row>
+      <Row label="Destination offset X"><Num value={ct.destination.offsetX} unit="px" onChange={(offsetX) => set({ ...ct, destination: { ...ct.destination, offsetX } })} /></Row>
+      <Row label="Destination offset Y"><Num value={ct.destination.offsetY} unit="px" onChange={(offsetY) => set({ ...ct, destination: { ...ct.destination, offsetY } })} /></Row>
+      <Row label="Destination width"><Num value={ct.destination.width ?? 0} unit="px" min={0} onChange={(width) => set({ ...ct, destination: { ...ct.destination, width: width || null } })} /></Row>
+      <Row label="Destination height"><Num value={ct.destination.height ?? 0} unit="px" min={0} onChange={(height) => set({ ...ct, destination: { ...ct.destination, height: height || null } })} /></Row>
+      <div className="ams-sub"><h5>Starting transform</h5>
+        <Row label="Move X"><Num value={ct.startTransform.translateX} unit="px" onChange={(translateX) => set({ ...ct, startTransform: { ...ct.startTransform, translateX } })} /></Row>
+        <Row label="Move Y"><Num value={ct.startTransform.translateY} unit="px" onChange={(translateY) => set({ ...ct, startTransform: { ...ct.startTransform, translateY } })} /></Row>
+        <Row label="Scale X"><Num value={ct.startTransform.scaleX} min={0.0001} step={0.01} onChange={(scaleX) => set({ ...ct, startTransform: { ...ct.startTransform, scaleX } })} /></Row>
+        <Row label="Scale Y"><Num value={ct.startTransform.scaleY} min={0.0001} step={0.01} onChange={(scaleY) => set({ ...ct, startTransform: { ...ct.startTransform, scaleY } })} /></Row>
+        <Row label="Rotate Z"><Num value={ct.startTransform.rotateZ} unit="deg" onChange={(rotateZ) => set({ ...ct, startTransform: { ...ct.startTransform, rotateZ } })} /></Row>
+        <Row label="Opacity"><Num value={ct.startTransform.opacity} min={0} max={1} step={0.01} onChange={(opacity) => set({ ...ct, startTransform: { ...ct.startTransform, opacity } })} /></Row>
+      </div>
+      <div className="ams-sub"><h5>Ending transform</h5>
+        <Row label="Move X"><Num value={ct.endTransform.translateX} unit="px" onChange={(translateX) => set({ ...ct, endTransform: { ...ct.endTransform, translateX } })} /></Row>
+        <Row label="Move Y"><Num value={ct.endTransform.translateY} unit="px" onChange={(translateY) => set({ ...ct, endTransform: { ...ct.endTransform, translateY } })} /></Row>
+        <Row label="Scale X"><Num value={ct.endTransform.scaleX} min={0.0001} step={0.01} onChange={(scaleX) => set({ ...ct, endTransform: { ...ct.endTransform, scaleX } })} /></Row>
+        <Row label="Scale Y"><Num value={ct.endTransform.scaleY} min={0.0001} step={0.01} onChange={(scaleY) => set({ ...ct, endTransform: { ...ct.endTransform, scaleY } })} /></Row>
+        <Row label="Rotate Z"><Num value={ct.endTransform.rotateZ} unit="deg" onChange={(rotateZ) => set({ ...ct, endTransform: { ...ct.endTransform, rotateZ } })} /></Row>
+        <Row label="Opacity"><Num value={ct.endTransform.opacity} min={0} max={1} step={0.01} onChange={(opacity) => set({ ...ct, endTransform: { ...ct.endTransform, opacity } })} /></Row>
+      </div>
+      <Row label="Preserve ratio"><Toggle value={ct.preserveAspectRatio} onChange={(preserveAspectRatio) => set({ ...ct, preserveAspectRatio })} label="Preserve aspect ratio" /></Row>
+      <Row label="Scroll range"><Toggle value={ct.autoRange} onChange={(autoRange) => set({ ...ct, autoRange })} label="Estimate source-to-destination range" /></Row>
+      {ct.strategy === 'overlay' && <Note>Overlay keeps the original DOM untouched and hides it only while the temporary visual travels.</Note>}
+    </Section>
+  );
+}
+
 function ScrollSection({ a, sc, studio, upd }: { a: Animation; sc: ScrollConfig; studio: Studio; upd: (patch: ops.AnimationPatch, key?: string) => void }) {
   const set = (patch: DeepPartial<ScrollConfig>) => upd({ scroll: patch }, `sc:${a.id}`);
   const targets = studio.project.targets;
@@ -336,7 +383,7 @@ function ProjectInspector({ studio }: { studio: Studio }) {
         <Row label="Reduced motion" hint="Default for animations that do not set their own"><Select value={project.settings.reducedMotion} onChange={(reducedMotion) => commit((p) => ({ ...p, settings: { ...p.settings, reducedMotion } }))} options={[{ value: 'disable', label: 'Disable (stay still)' }, { value: 'instant', label: 'Jump to the end' }, { value: 'simplify', label: 'Keep fades, drop movement' }, { value: 'ignore', label: 'Always animate' }]} /></Row>
         <Row label="Tablet up to"><Num value={project.settings.breakpoints.tablet} unit="px" min={320} max={4000} step={10} onChange={(tablet) => commit((p) => ({ ...p, settings: { ...p.settings, breakpoints: { tablet, mobile: Math.min(p.settings.breakpoints.mobile, tablet - 1) } } }))} /></Row>
         <Row label="Mobile up to"><Num value={project.settings.breakpoints.mobile} unit="px" min={200} max={project.settings.breakpoints.tablet - 1} step={10} onChange={(mobile) => commit((p) => ({ ...p, settings: { ...p.settings, breakpoints: { ...p.settings.breakpoints, mobile } } }))} /></Row>
-        <div className="ams-actions"><button type="button" className="ams-btn small" onClick={() => confirm('Replace this project with the demo?') && studio.loadSample()}>Load demo</button><button type="button" className="ams-btn small" onClick={() => confirm('Start an empty project? Your current one will be replaced.') && studio.newBlank()}>New empty project</button></div>
+        <div className="ams-actions"><button type="button" className="ams-btn small primary" onClick={() => confirm('Replace this project with the two-section image starter?') && studio.loadStarter()}>Load starter</button><button type="button" className="ams-btn small" onClick={() => confirm('Replace this project with the demo?') && studio.loadSample()}>Load demo</button><button type="button" className="ams-btn small" onClick={() => confirm('Start an empty project? Your current one will be replaced.') && studio.newBlank()}>New empty project</button></div>
       </Section>
       <Section title="Timelines" badge={tl.length} actions={<button type="button" className="ams-btn small" onClick={() => commit((p) => ops.addTimeline(p).project)}>+ Nested</button>}>
         {tl.map((t) => (

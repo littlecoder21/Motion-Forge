@@ -1,6 +1,6 @@
 // Ready-made starting points. A preset is just a partial animation: everything it makes is ordinary, fully editable data.
 import type { Animation, DriverId, EasingSpec } from './types';
-import { defaultScroll, scrollDefaultsFor, uid } from './defaults';
+import { defaultContainerTransition, defaultScroll, scrollDefaultsFor, uid } from './defaults';
 import { channelMeta } from './channels';
 
 export type Preset = { id: string; name: string; category: 'Entrance' | 'Text' | 'Scroll' | 'Layout' | 'Loop'; driver: DriverId; description: string; make: (targetId: string) => Partial<Animation> & { driver: DriverId } };
@@ -32,6 +32,7 @@ export const PRESETS: Preset[] = [
   { id: 'trigger-reveal', name: 'Reveal on enter', category: 'Scroll', driver: 'scroll', description: 'Plays once when it comes into view', make: () => scroll('Reveal on enter', 'trigger', [trk('opacity', [[0, 0], [1, 1]]), trk('translateY', [[0, 40], [1, 0]])], {}, { timing: { duration: 700, delay: 0, easing: 'emphasized', repeat: 0, yoyo: false, reverse: false, direction: 'normal', fill: 'both' } }) },
   { id: 'stagger-scroll', name: 'Stagger on scroll', category: 'Scroll', driver: 'scroll', description: 'Children rise one after another', make: () => scroll('Stagger on scroll', 'scrub', [trk('opacity', [[0, 0], [1, 1]]), trk('translateY', [[0, 60], [1, 0]])], { start: { trigger: 0, viewport: 0.95, offset: 0 }, end: { mode: 'position', trigger: 0.6, viewport: 0.45, offset: 0, distance: 100, unit: 'vh' } } as Partial<Animation['scroll']>, { stagger: { each: 0.12, from: 'start', direction: 'forward' } }) },
   { id: 'pin-scrub', name: 'Pin and scrub', category: 'Layout', driver: 'scroll', description: 'Holds the section while the animation plays', make: () => scroll('Pin and scrub', 'pin', [trk('scale', [[0, 0.7], [1, 1]]), trk('rotateZ', [[0, -6], [1, 0]])]) },
+  { id: 'container-transition', name: 'Container to container', category: 'Layout', driver: 'scroll', description: 'Moves a selected element to a destination container', make: () => scroll('Container to container', 'scrub', [], { start: { trigger: 0, viewport: 0.9, offset: 0 }, end: { mode: 'position', trigger: 1, viewport: 0.1, offset: 0, distance: 100, unit: 'vh' } } as Partial<Animation['scroll']>, { method: 'container', containerTransition: defaultContainerTransition() }) },
   { id: 'horizontal', name: 'Horizontal section', category: 'Layout', driver: 'scroll', description: 'Vertical scroll drives a sideways strip (target the strip)', make: () => scroll('Horizontal section', 'horizontal', []) },
   { id: 'sticky', name: 'Sticky', category: 'Layout', driver: 'scroll', description: 'Sticks inside its container while it fades', make: () => scroll('Sticky', 'sticky', [trk('opacity', [[0, 1], [1, 0.25]])]) },
   { id: 'float', name: 'Float loop', category: 'Loop', driver: 'raf', description: 'Endless gentle bobbing', make: () => raf('Float loop', [trk('translateY', [[0, -8], [1, 8]])], { duration: 2400, easing: 'sineInOut', repeat: -1, yoyo: true }) },

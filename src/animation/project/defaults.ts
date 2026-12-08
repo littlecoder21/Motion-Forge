@@ -1,4 +1,4 @@
-import type { Animation, ScrollConfig, Timing, Timeline, Track, Keyframe, DriverId, ProjectSettings } from './types';
+import type { Animation, ContainerTransitionConfig, ScrollConfig, Timing, Timeline, Track, Keyframe, DriverId, ProjectSettings } from './types';
 import { channelMeta } from './channels';
 
 let counter = 0;
@@ -28,6 +28,17 @@ export function scrollDefaultsFor(mode: ScrollConfig['mode']): ScrollConfig {
   if (mode === 'trigger') { s.start = { trigger: 0, viewport: 0.85, offset: 0 }; s.end = { ...s.end, mode: 'position', trigger: 1, viewport: 0.15 }; }
   return s;
 }
+
+export const defaultContainerTransition = (): ContainerTransitionConfig => ({
+  enabled: true,
+  strategy: 'flip',
+  source: { container: null, alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+  destination: { container: null, alignment: 'center', offsetX: 0, offsetY: 0, width: null, height: null },
+  startTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+  endTransform: { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 },
+  preserveAspectRatio: true,
+  autoRange: true,
+});
 
 export const defaultSettings = (): ProjectSettings => ({ breakpoints: { tablet: 1024, mobile: 640 }, reducedMotion: 'disable' });
 export const defaultTimeline = (): Timeline => ({ id: 'main', name: 'Main timeline', parentId: null, offset: 0, speed: 1, loop: 0, yoyo: false, autoplay: true });

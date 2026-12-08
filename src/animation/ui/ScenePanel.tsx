@@ -10,7 +10,7 @@ import type { Studio } from './use-studio';
 const KIND_ICON: Record<TargetKind, IconName> = { page: 'page', section: 'layers', element: 'box', group: 'group', selector: 'cursor', children: 'layers', component: 'wand' };
 const KIND_LABEL: Record<TargetKind, string> = { page: 'Page', section: 'Section', element: 'Element', group: 'Group', selector: 'Selector (all matches)', children: 'Children of…', component: 'Component' };
 
-export function ScenePanel({ studio, children: panelGrip, className = '', style }: { studio: Studio; children?: ReactNode; className?: string; style?: CSSProperties }) {
+export function ScenePanel({ studio, children: panelGrip, className = '', style, onSelection }: { studio: Studio; children?: ReactNode; className?: string; style?: CSSProperties; onSelection?: () => void }) {
   const { project, commit, sel, selectTarget, selectAnimation, frame } = studio;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function ScenePanel({ studio, children: panelGrip, className = '', style 
           draggable={!t.locked} onDragStart={(e) => { dragId.current = t.id; e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => setDrop(null)}
           onDragOver={(e) => { if (!dragId.current) return; e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), y = (e.clientY - r.top) / r.height; setDrop({ id: t.id, pos: y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'inside' }); }}
           onDrop={(e) => { e.preventDefault(); dropOn(t.id, drop?.id === t.id ? drop.pos : 'inside'); }}
-          onClick={(e) => { if (e.shiftKey || e.metaKey || e.ctrlKey) setMulti((s) => { const n = new Set(s); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n; }); else { setMulti(new Set()); selectTarget(t.id); } }}
+          onClick={(e) => { if (e.shiftKey || e.metaKey || e.ctrlKey) setMulti((s) => { const n = new Set(s); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n; }); else { setMulti(new Set()); selectTarget(t.id); onSelection?.(); } }}
           onDoubleClick={() => !t.locked && setRenaming(t.id)}>
           <button type="button" className="ams-twist" aria-label={open ? 'Collapse' : 'Expand'} onClick={(e) => { e.stopPropagation(); toggle(t.id); }} style={{ visibility: kids.length || anims.length ? 'visible' : 'hidden' }}><Icon name={open ? 'chevD' : 'chevR'} size={11} /></button>
           <Icon name={KIND_ICON[t.kind]} size={13} />
@@ -69,7 +69,7 @@ export function ScenePanel({ studio, children: panelGrip, className = '', style 
           <ul role="group">
             {anims.map((a) => (
               <li key={a.id} role="treeitem" aria-selected={sel.animationId === a.id}>
-                <div className={`ams-node anim${sel.animationId === a.id ? ' sel' : ''}${!a.enabled ? ' muted' : ''}`} style={{ paddingLeft: 24 + depth * 14 }} onClick={() => selectAnimation(a.id)}>
+                <div className={`ams-node anim${sel.animationId === a.id ? ' sel' : ''}${!a.enabled ? ' muted' : ''}`} style={{ paddingLeft: 24 + depth * 14 }} onClick={() => { selectAnimation(a.id); onSelection?.(); }}>
                   <Icon name={a.driver === 'scroll' ? 'scroll' : 'clock'} size={12} /><span className="ams-node-name">{a.name}</span>
                   {a.text && <Icon name="text" size={11} />}
                   <span className="ams-node-actions" onClick={(e) => e.stopPropagation()}>
@@ -90,7 +90,7 @@ export function ScenePanel({ studio, children: panelGrip, className = '', style 
   const roots = children.get(null) ?? [];
   const existing = new Set(project.targets.map((t) => t.selector));
   return (
-    <aside className={`ams-scene ${className}`} style={style} aria-label="Scene">
+    <aside id="ams-scene-panel" className={`ams-scene ${className}`} style={style} aria-label="Scene layers">
       <div className="ams-scene-body">
         <Section title="Scene" actions={<>
         <IconButton icon="cursor" label="Pick an element in the preview" active={studio.picking} onClick={() => studio.setPicking(!studio.picking)} />

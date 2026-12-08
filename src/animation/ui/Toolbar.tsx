@@ -5,7 +5,7 @@ import { IconButton, Segmented, Select } from './controls';
 import { Icon } from './icons';
 import type { Studio } from './use-studio';
 
-export function Toolbar({ studio, onExport, onBack }: { studio: Studio; onExport: () => void; onBack?: () => void }) {
+export function Toolbar({ studio, onExport, onBack, sceneOpen, onToggleScene }: { studio: Studio; onExport: () => void; onBack?: () => void; sceneOpen: boolean; onToggleScene: () => void }) {
   const { frame, stage } = studio;
   const file = useRef<HTMLInputElement>(null);
   const cmd = (name: Parameters<NonNullable<typeof stage.current>['cmd']>[0], ...a: unknown[]) => stage.current?.cmd(name, ...a);
@@ -19,6 +19,7 @@ export function Toolbar({ studio, onExport, onBack }: { studio: Studio; onExport
   return (
     <header className="ams-toolbar" role="toolbar" aria-label="Animation studio">
       {onBack && <button type="button" className="ams-btn ghost" onClick={onBack}><Icon name="chevR" size={13} />Carousel builder</button>}
+      <button type="button" className="ams-ib ams-scene-toggle" aria-label={sceneOpen ? 'Close scene layers' : 'Open scene layers'} aria-expanded={sceneOpen} aria-controls="ams-scene-panel" onClick={onToggleScene}><Icon name={sceneOpen ? 'x' : 'menu'} size={18} /></button>
       <strong className="ams-brand">Animation Studio</strong>
       <span className="ams-divider" />
       <IconButton icon="undo" label="Undo (Ctrl+Z)" onClick={studio.undo} disabled={!studio.canUndo} />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '../project/types';
 import { parseProject, serializeProject } from '../project/schema';
-import { blankProject, sampleProject } from '../project/samples';
+import { blankProject, sampleProject, starterProject } from '../project/samples';
 import type { MotionForgeState } from '../runtime/index';
 import type { OutlineNode, PickInfo } from '../preview/protocol';
 import { createHistory } from './history';
@@ -17,8 +17,8 @@ function load(): Project {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     if (raw) { const r = parseProject(raw); if (r.ok) return r.project; }
-  } catch { /* storage blocked: start from the sample */ }
-  return sampleProject();
+  } catch { /* storage blocked: start from the starter project */ }
+  return starterProject();
 }
 
 /** All editor state for the Animation Studio. The project is plain data; every change goes through `commit`. */
@@ -92,7 +92,7 @@ export function useStudio() {
     sel, setSel, selectTarget, selectAnimation, selectKeyframe, animation, target,
     frame, setFrame, picking, setPicking, outline, setOutline, lastPick, setLastPick, viewport, setViewport, reduced, setReduced,
     timelineMode, setTimelineMode, toast, setToast, addMenuFor, setAddMenuFor, diagnostics, playheadProgress, stage,
-    newBlank: () => replace(blankProject()), loadSample: () => replace(sampleProject()),
+    newBlank: () => replace(blankProject()), loadStarter: () => replace(starterProject()), loadSample: () => replace(sampleProject()),
   };
 }
 export type Studio = ReturnType<typeof useStudio>;

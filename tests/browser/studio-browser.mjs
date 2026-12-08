@@ -26,12 +26,39 @@ const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('motion
 const settle = (ms = 650) => page.waitForTimeout(ms);
 const node = (name) => page.locator('.ams-node', { hasText: name }).first();
 
-await check('renders the studio with the demo project and a live preview', async () => {
-  assert.ok(await page.locator('.ams-node').count() > 15, 'scene tree is populated');
-  assert.equal(await page.locator('.ams-node.anim').count(), 11);
+await check('starts with the two-section image transition project', async () => {
+  await settle(400);
+  assert.equal(await page.locator('.ams-node.anim').count(), 1);
   assert.match(await page.locator('.ams-bp').textContent(), /desktop/);
-  assert.ok((await frame.locator('#hero h1').textContent()).includes('Coffee'));
+  assert.ok(await frame.locator('#section-1').count());
+  assert.ok(await frame.locator('#section-2').count());
+  assert.ok(await frame.locator('#feature-image').count());
+  assert.equal(await frame.locator('section').count(), 2);
+  assert.equal((await stored()).animations[0].method, 'container');
   const st = await page.evaluate(() => document.querySelector('.ams-tl-readout').textContent); assert.match(st, /\d+\.\d\ds of/);
+});
+
+await check('the starter animates one image between its two sections on scroll', async () => {
+  const image = frame.locator('#feature-image');
+  await frame.locator('body').evaluate(() => window.scrollTo(0, 0)); await settle(450);
+  const start = await image.boundingBox();
+  await frame.locator('body').evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await settle(450);
+  const end = await image.boundingBox();
+  assert.ok(Math.abs(start.x - end.x) + Math.abs(start.y - end.y) > 80, `image moves from ${JSON.stringify(start)} to ${JSON.stringify(end)}`);
+  const result = await frame.locator('body').evaluate(() => {
+    const r = document.querySelector('#feature-image').getBoundingClientRect();
+    const d = document.querySelector('#destination-slot').getBoundingClientRect();
+    return Math.hypot((r.left + r.width / 2) - (d.left + d.width / 2), (r.top + r.height / 2) - (d.top + d.height / 2));
+  });
+  assert.ok(result < 4, `image lands in section 2 (${result}px from target center)`);
+});
+
+await check('the full demo remains available from Project settings', async () => {
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Load demo' }).click(); await settle(1200);
+  assert.equal((await stored()).name, 'Atlas Coffee demo');
+  await page.getByRole('button', { name: 'Selection', exact: true }).click();
 });
 
 await check('the preview runs the shared runtime: text is split, the progress bar scrubs, the page scrolls', async () => {
@@ -123,14 +150,23 @@ await check('responsive preview switches the breakpoint and the engine follows',
   await page.locator('.ams-seg button').nth(1).click(); await settle(900);   // desktop
 });
 
-await check('mobile scene and inspector panels resize to give the preview more room', async () => {
+await check('mobile scene drawer toggles from the hamburger and the inspector resizes to free preview space', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   const scene = page.locator('.ams-scene'), inspector = page.locator('.ams-inspector');
   const stage = page.locator('.ams-stage');
-  const sceneGrip = page.getByRole('separator', { name: /Resize scene panel/i });
+  const sceneToggle = page.getByRole('button', { name: 'Open scene layers' });
   const inspectorGrip = page.getByRole('separator', { name: /Resize inspector panel/i });
-  await sceneGrip.waitFor();
+  await sceneToggle.waitFor();
   await inspectorGrip.waitFor();
+  await sceneToggle.click();
+  assert.equal(await page.getByRole('toolbar', { name: 'Animation studio' }).getByRole('button', { name: 'Close scene layers' }).getAttribute('aria-expanded'), 'true');
+  const drawer = await scene.boundingBox();
+  assert.ok(drawer && drawer.x === 0 && drawer.width <= 340 && drawer.height >= 800, `scene opens as a left drawer (${JSON.stringify(drawer)})`);
+  await page.locator('.ams-scene-backdrop').click({ position: { x: 370, y: 430 } });
+  assert.equal(await scene.isVisible(), false, 'backdrop collapses the drawer');
+  await page.getByRole('button', { name: 'Open scene layers' }).click();
+  await node('Headline').click();
+  assert.equal(await scene.isVisible(), false, 'choosing a scene item closes the drawer');
   const drag = async (grip, dy) => {
     await grip.scrollIntoViewIfNeeded();
     const box = await grip.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -141,14 +177,11 @@ await check('mobile scene and inspector panels resize to give the preview more r
     }
     await page.mouse.up(); await settle(250);
   };
-  const sceneBefore = (await scene.boundingBox()).height;
   const stageBefore = (await stage.boundingBox()).height;
-  await drag(sceneGrip, -60);
-  assert.ok((await scene.boundingBox()).height < sceneBefore - 20, 'scene panel shrinks when its lower grip is dragged up');
   const inspectorBefore = (await inspector.boundingBox()).height;
   await drag(inspectorGrip, 60);
   assert.ok((await inspector.boundingBox()).height < inspectorBefore - 35, 'inspector panel shrinks when its upper grip is dragged down');
-  assert.ok((await stage.boundingBox()).height > stageBefore + 60, 'preview grows as the two panels shrink');
+  assert.ok((await stage.boundingBox()).height > stageBefore + 35, 'preview grows as the inspector shrinks');
   await page.setViewportSize({ width: 1500, height: 900 });
 });
 
@@ -178,6 +211,16 @@ await check('export dialog: every format renders, notes are shown, ZIP is produc
   await page.getByRole('button', { name: /Download all/ }).click(); await settle(400);
   assert.deepEqual(await page.evaluate(() => window.__zipFiles), ['motionforge-runtime.js', 'motionforge-animations.js', 'snippet.html']);
   await page.keyboard.press('Escape'); assert.equal(await page.locator('[role=dialog]').count(), 0);
+});
+
+await check('Project settings can restore the two-section starter', async () => {
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Load starter' }).click(); await settle(1000);
+  assert.equal((await stored()).name, 'Two-section image transition');
+  assert.equal((await stored()).animations.length, 1);
+  assert.equal(await frame.locator('#section-2').count(), 1);
+  await page.getByRole('button', { name: 'Selection', exact: true }).click();
 });
 
 await check('no console errors or page errors during the whole session', async () => { assert.deepEqual(errors.filter((e) => !/Failed to load resource|favicon/.test(e)), []); });

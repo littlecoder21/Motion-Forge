@@ -18,6 +18,7 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
   const studio = useStudio();
   const { project, sel, picking } = studio;
   const [exporting, setExporting] = useState(false);
+  const [sceneDrawerOpen, setSceneDrawerOpen] = useState(false);
   const [layout, setLayout] = useState({ viewportH: 0, toolbarH: 0, compact: false });
 
   useEffect(() => {
@@ -39,7 +40,6 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
     };
   }, []);
   const panelAvail = Math.max(260, layout.viewportH - layout.toolbarH);
-  const sceneSheet = useSheet(panelAvail, { storageKey: 'mf-animation-scene-frac', initialFrac: 0.22, reverse: true });
   const inspectorSheet = useSheet(panelAvail, { storageKey: 'mf-animation-inspector-frac', initialFrac: 0.28 });
 
   const highlights = useMemo<HighlightItem[]>(() => {
@@ -65,7 +65,7 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
       if (typing) return;
       if (e.key === ' ') { e.preventDefault(); const f = studio.frame; studio.stage.current?.cmd(f?.playing ? 'pause' : f && f.time >= f.duration - 1 ? 'restart' : 'resume'); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && studio.sel.kf) { const k = studio.sel.kf; studio.commit((p) => ops.removeKeyframe(p, k.animId, k.property, k.kfId)); }
-      else if (e.key === 'Escape') { if (exporting) setExporting(false); else if (studio.addMenuFor) studio.setAddMenuFor(null); else if (studio.picking) studio.setPicking(false); }
+      else if (e.key === 'Escape') { if (exporting) setExporting(false); else if (studio.addMenuFor) studio.setAddMenuFor(null); else if (studio.picking) studio.setPicking(false); else if (sceneDrawerOpen) setSceneDrawerOpen(false); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -84,15 +84,14 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
 
   return (
     <div className="ams" data-testid="animation-studio">
-      <Toolbar studio={studio} onExport={() => setExporting(true)} onBack={onBack} />
+      <Toolbar studio={studio} onExport={() => setExporting(true)} onBack={onBack} sceneOpen={sceneDrawerOpen} onToggleScene={() => setSceneDrawerOpen((open) => !open)} />
+      {layout.compact && sceneDrawerOpen && <button type="button" className="ams-scene-backdrop" aria-label="Close scene layers" onClick={() => setSceneDrawerOpen(false)} />}
       <div className="ams-main">
         <ScenePanel
           studio={studio}
-          style={layout.compact ? { height: sceneSheet.heightPx } : undefined}
-          className={layout.compact && sceneSheet.dragging ? 'dragging' : ''}
-        >
-          {layout.compact && <PanelResizeGrip label="Scene panel" className="scene" sheet={sceneSheet} />}
-        </ScenePanel>
+          className={layout.compact ? `mobile-drawer${sceneDrawerOpen ? ' open' : ' closed'}` : ''}
+          onSelection={() => { if (layout.compact) setSceneDrawerOpen(false); }}
+        />
         <div className="ams-center">
           <PreviewStage project={project} reduced={studio.reduced} width={WIDTH[studio.viewport]} picking={picking} highlights={highlights}
             onState={studio.setFrame} onPick={onPick} onOutline={studio.setOutline} onError={(m) => studio.setToast(m)} handle={studio.stage} />

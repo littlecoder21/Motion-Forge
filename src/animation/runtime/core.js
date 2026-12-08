@@ -265,6 +265,7 @@ var CHANNELS = {
   clipTop: { def: 0, unit: '%', kind: 'clip' }, clipRight: { def: 0, unit: '%', kind: 'clip' }, clipBottom: { def: 0, unit: '%', kind: 'clip' }, clipLeft: { def: 0, unit: '%', kind: 'clip' },
   clipRadius: { def: 0, unit: 'px', kind: 'clip' },
   clipCircle: { def: 150, unit: '%', kind: 'clip' }, clipX: { def: 50, unit: '%', kind: 'clip' }, clipY: { def: 50, unit: '%', kind: 'clip' },
+  width: { def: null, unit: 'px', kind: 'style', min: 0 }, height: { def: null, unit: 'px', kind: 'style', min: 0 },
   borderRadius: { def: 0, unit: 'px', kind: 'style' },
   backgroundColor: { def: null, unit: '', kind: 'style', color: true }, color: { def: null, unit: '', kind: 'style', color: true }
 };
@@ -497,6 +498,8 @@ function composeStyle(r, base) {
     css['clip-path'] = 'inset(' + g('clipTop') + ' ' + g('clipRight') + ' ' + g('clipBottom') + ' ' + g('clipLeft') + (r.clipRadius ? ' round ' + cssNum(r.clipRadius.v) + 'px' : '') + ')';
   }
   if (r.borderRadius) css['border-radius'] = cssNum(r.borderRadius.v) + 'px';
+  if (r.width) css['width'] = cssNum(r.width.v) + (r.width.unit || 'px');
+  if (r.height) css['height'] = cssNum(r.height.v) + (r.height.unit || 'px');
   if (r.backgroundColor) css['background-color'] = r.backgroundColor.v;
   if (r.color) css['color'] = r.color.v;
   if (css['transform'] || css['opacity'] || css['filter']) css['will-change'] = [css['transform'] ? 'transform' : '', css['opacity'] ? 'opacity' : '', css['filter'] ? 'filter' : ''].filter(Boolean).join(', ');

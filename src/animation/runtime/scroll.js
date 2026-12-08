@@ -185,10 +185,286 @@ DRIVERS.scroll = function (ctx) {
     return scrollers[key];
   }
 
+  function alignedRect(container, alignment, elRect, width, height, offsetX, offsetY) {
+    var cr = container.getBoundingClientRect();
+    var w = isNum(width) && width > 0 ? width : (elRect ? elRect.width : cr.width);
+    var h = isNum(height) && height > 0 ? height : (elRect ? elRect.height : cr.height);
+    var x = alignment === 'start' ? cr.left : alignment === 'end' ? cr.right - w : cr.left + (cr.width - w) / 2;
+    var y = alignment === 'start' ? cr.top : alignment === 'end' ? cr.bottom - h : cr.top + (cr.height - h) / 2;
+    return { left: x + num(offsetX, 0), top: y + num(offsetY, 0), width: w, height: h };
+  }
+
+  function fitRect(rect, bounds, alignment) {
+    if (!(rect.width > 0) || !(rect.height > 0) || !(bounds.width > 0) || !(bounds.height > 0)) return bounds;
+    var scale = Math.min(bounds.width / rect.width, bounds.height / rect.height);
+    var width = rect.width * scale, height = rect.height * scale;
+    return {
+      left: alignment === 'start' ? bounds.left : alignment === 'end' ? bounds.left + bounds.width - width : bounds.left + (bounds.width - width) / 2,
+      top: alignment === 'start' ? bounds.top : alignment === 'end' ? bounds.top + bounds.height - height : bounds.top + (bounds.height - height) / 2,
+      width: width,
+      height: height
+    };
+  }
+
+  function linearMatrix(el) {
+    var cs = win.getComputedStyle(el), a = 1, b = 0, c = 0, d = 1;
+    var transform = cs.transform || cs.webkitTransform;
+    if (transform && transform !== 'none') {
+      var m = /^matrix\(([^)]+)\)$/.exec(transform);
+      if (m) {
+        var values = m[1].split(',').map(parseFloat);
+        if (values.length === 6 && values.every(isNum)) { a = values[0]; b = values[1]; c = values[2]; d = values[3]; }
+      } else {
+        m = /^matrix3d\(([^)]+)\)$/.exec(transform);
+        if (m) {
+          var v = m[1].split(',').map(parseFloat);
+          if (v.length === 16 && v.every(isNum)) { a = v[0]; b = v[1]; c = v[4]; d = v[5]; }
+        }
+      }
+    }
+    var scale = (cs.scale || 'none').trim().split(/\s+/);
+    if (scale[0] !== 'none') { a *= parseFloat(scale[0]) || 1; b *= parseFloat(scale[0]) || 1; }
+    if (scale.length > 1) { c *= parseFloat(scale[1]) || 1; d *= parseFloat(scale[1]) || 1; }
+    var rotate = (cs.rotate || 'none').trim().split(/\s+/), angle = rotate[rotate.length - 1];
+    if (rotate[0] !== 'none' && (rotate.length === 1 || rotate[0] === 'z')) {
+      var deg = parseFloat(angle) || 0;
+      if (/rad$/.test(angle)) deg = deg * 180 / Math.PI;
+      if (/turn$/.test(angle)) deg *= 360;
+      var rad = deg * Math.PI / 180, co = Math.cos(rad), si = Math.sin(rad);
+      var na = co * a - si * b, nb = si * a + co * b, nc = co * c - si * d, nd = si * c + co * d;
+      a = na; b = nb; c = nc; d = nd;
+    }
+    return { a: a, b: b, c: c, d: d };
+  }
+
+  function localDelta(el, dx, dy) {
+    var total = { a: 1, b: 0, c: 0, d: 1 };
+    for (var parent = el.parentElement; parent; parent = parent.parentElement) {
+      var m = linearMatrix(parent);
+      total = {
+        a: m.a * total.a + m.c * total.b,
+        b: m.b * total.a + m.d * total.b,
+        c: m.a * total.c + m.c * total.d,
+        d: m.b * total.c + m.d * total.d
+      };
+    }
+    var det = total.a * total.d - total.b * total.c;
+    if (Math.abs(det) < 1e-8) return { x: dx, y: dy };
+    return { x: (total.d * dx - total.c * dy) / det, y: (-total.b * dx + total.a * dy) / det };
+  }
+
+  function restoreContainerEl(s) {
+    if (!s || !s.el) return;
+    var st = s.el.style;
+    ['translate', 'scale', 'rotate', 'z-index', 'visibility', 'opacity', 'filter', 'width', 'height', 'box-sizing'].forEach(function (p) {
+      if (s.saved && s.saved[p]) st.setProperty(p, s.saved[p]); else st.removeProperty(p);
+    });
+  }
+
+  function transitionNode(e, selector, label) {
+    if (!selector) return null;
+    try { return ctx.root.querySelector ? ctx.root.querySelector(selector) : null; }
+    catch (err) {
+      e.error = 'Invalid ' + label + ' selector "' + selector + '"';
+      ctx.error('"' + (e.inst.name || e.inst.id) + '": ' + e.error);
+      return null;
+    }
+  }
+
+  function measureContainerTransition(e) {
+    var def = e.inst.def;
+    var ct = def && (!def.method || def.method === 'container') ? def.containerTransition : null;
+    if (!ct || ct.enabled === false) { e.containerState = null; return; }
+    if (!ct.destination || !ct.destination.container) {
+      if (!e.containerWarning) {
+        ctx.warn('"' + (e.inst.name || e.inst.id) + '": Container transition needs a destination container selector');
+        e.containerWarning = true;
+      }
+      return;
+    }
+    var destination = transitionNode(e, ct.destination.container, 'destination container');
+    if (!destination) {
+      if (!e.error) {
+        e.error = 'Container destination "' + ct.destination.container + '" matched nothing';
+        ctx.error('"' + (e.inst.name || e.inst.id) + '": ' + e.error);
+      }
+      return;
+    }
+    var source = transitionNode(e, ct.source && ct.source.container, 'source container');
+    if (ct.source && ct.source.container && !source) {
+      if (!e.error) {
+        e.error = 'Container source "' + ct.source.container + '" matched nothing';
+        ctx.error('"' + (e.inst.name || e.inst.id) + '": ' + e.error);
+      }
+      return;
+    }
+    var els = e.inst.elements, states = [];
+    els.forEach(function (el) {
+      if (!el || !el.getBoundingClientRect) return;
+      var r = el.getBoundingClientRect();
+      var sourceRect = source
+        ? alignedRect(source, ct.source.alignment || 'center', r, ct.source.width, ct.source.height, ct.source.offsetX, ct.source.offsetY)
+        : { left: r.left + num(ct.source && ct.source.offsetX, 0), top: r.top + num(ct.source && ct.source.offsetY, 0), width: num(ct.source && ct.source.width, r.width), height: num(ct.source && ct.source.height, r.height) };
+      var targetBounds = alignedRect(destination, ct.destination.alignment || 'center', null, ct.destination.width, ct.destination.height, ct.destination.offsetX, ct.destination.offsetY);
+      var target = ct.preserveAspectRatio
+        ? fitRect(sourceRect, targetBounds, ct.destination.alignment || 'center')
+        : targetBounds;
+      var start = ct.startTransform || { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 };
+      var end = ct.endTransform || { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1, rotateZ: 0, opacity: 1 };
+      var sourceDelta = localDelta(el, sourceRect.left + sourceRect.width / 2 - (r.left + r.width / 2), sourceRect.top + sourceRect.height / 2 - (r.top + r.height / 2));
+      var targetDelta = localDelta(el, target.left + target.width / 2 - (r.left + r.width / 2), target.top + target.height / 2 - (r.top + r.height / 2));
+      var computed = win.getComputedStyle(el);
+      states.push({
+        el: el, originalRect: r, sourceRect: sourceRect, targetRect: target, sourceDelta: sourceDelta, targetDelta: targetDelta, start: start, end: end, clone: null,
+        computed: {
+          translate: computed.translate,
+          scale: computed.scale,
+          rotate: computed.rotate,
+          opacity: computed.opacity,
+          position: computed.position,
+          left: computed.left,
+          right: computed.right,
+          top: computed.top,
+          bottom: computed.bottom
+        },
+        saved: {
+          translate: el.style.getPropertyValue('translate'), scale: el.style.getPropertyValue('scale'), rotate: el.style.getPropertyValue('rotate'),
+          'z-index': el.style.getPropertyValue('z-index'), visibility: el.style.getPropertyValue('visibility'),
+          opacity: el.style.getPropertyValue('opacity'), filter: el.style.getPropertyValue('filter'), 'box-sizing': el.style.getPropertyValue('box-sizing'),
+          width: el.style.getPropertyValue('width'), height: el.style.getPropertyValue('height')
+        },
+        parent: el.parentNode, next: el.nextSibling,
+      });
+    });
+    e.containerState = states.length ? { strategy: ct.strategy || 'flip', states: states } : null;
+  }
+
+  function setBaseTranslate(st, base, dx, dy) {
+    function add(value, delta) {
+      if (!delta) return value && value !== 'none' ? value : '0px';
+      return value && value !== 'none' ? 'calc(' + value + ' + ' + delta + 'px)' : delta + 'px';
+    }
+    var parts = (base || 'none').trim().split(/\s+/);
+    var x = parts[0] && parts[0] !== 'none' ? parts[0] : '0px', y = parts[1] || '0px';
+    st.setProperty('translate', add(x, dx) + ' ' + add(y, dy) + (parts[2] ? ' ' + parts[2] : ''));
+  }
+
+  function resetContainerTransition(e) {
+    if (!e.containerState || !e.containerActive) return;
+    e.containerState.states.forEach(function (s) {
+      restoreContainerEl(s);
+      if (s.clone && s.clone.parentNode) s.clone.parentNode.removeChild(s.clone);
+      s.clone = null;
+    });
+    e.containerActive = false;
+    ctx.renderer.rebase();
+    ctx.comp.markAllDirty();
+  }
+
+  function cloneWithComputedStyles(el) {
+    var clone = el.cloneNode(true), sources = [el], copies = [clone], i;
+    while (sources.length) {
+      var source = sources.pop(), copy = copies.pop(), cs = win.getComputedStyle(source);
+      for (i = 0; i < cs.length; i++) copy.style.setProperty(cs[i], cs.getPropertyValue(cs[i]));
+      var sourceChildren = toArray(source.children), cloneChildren = toArray(copy.children);
+      for (i = 0; i < sourceChildren.length && i < cloneChildren.length; i++) { sources.push(sourceChildren[i]); copies.push(cloneChildren[i]); }
+    }
+    clone.setAttribute('aria-hidden', 'true');
+    clone.setAttribute('data-mf-transition-overlay', '');
+    return clone;
+  }
+
+  function animateOverlay(s, progress, opacity, rotate, tx, ty, sx, sy) {
+    var el = s.el;
+    if (progress <= 0.001) {
+      if (s.clone && s.clone.parentNode) s.clone.parentNode.removeChild(s.clone);
+      s.clone = null;
+      el.style.setProperty('visibility', s.saved.visibility || '');
+      return;
+    }
+    if (!s.clone) {
+      s.clone = cloneWithComputedStyles(el);
+      s.clone.style.setProperty('position', 'fixed', 'important');
+      s.clone.style.setProperty('margin', '0', 'important');
+      s.clone.style.setProperty('pointer-events', 'none', 'important');
+      s.clone.style.setProperty('z-index', '2147483647', 'important');
+      s.clone.style.setProperty('transform', 'none', 'important');
+      s.clone.style.setProperty('translate', 'none', 'important');
+      s.clone.style.setProperty('scale', 'none', 'important');
+      s.clone.style.setProperty('rotate', 'none', 'important');
+      doc.body.appendChild(s.clone);
+    }
+    s.clone.style.setProperty('left', lerp(s.sourceRect.left, s.targetRect.left, progress) + 'px', 'important');
+    s.clone.style.setProperty('top', lerp(s.sourceRect.top, s.targetRect.top, progress) + 'px', 'important');
+    s.clone.style.setProperty('width', lerp(s.sourceRect.width, s.targetRect.width, progress) + 'px', 'important');
+    s.clone.style.setProperty('height', lerp(s.sourceRect.height, s.targetRect.height, progress) + 'px', 'important');
+    s.clone.style.setProperty('box-sizing', 'border-box', 'important');
+    s.clone.style.setProperty('opacity', String(opacity), 'important');
+    s.clone.style.setProperty('translate', tx + 'px ' + ty + 'px', 'important');
+    s.clone.style.setProperty('scale', sx + ' ' + sy, 'important');
+    s.clone.style.setProperty('rotate', rotate + 'deg', 'important');
+    el.style.setProperty('visibility', 'hidden');
+  }
+
+  function applyContainerTransition(e, progress) {
+    if (!e.containerState) return;
+    if (progress === null) { resetContainerTransition(e); return; }
+    var c = e.containerState, p = clamp(progress, 0, 1);
+    e.containerActive = true;
+    c.states.forEach(function (s, i) {
+      var lp = p;
+      var spread = e.inst.spreadFrac;
+      if (spread > 0) lp = clamp((p - e.inst.offsets[i] * spread) / (1 - spread), 0, 1);
+      lp = resolveEasing(e.inst.timing.easing, ctx.warn)(lp);
+      lp = clamp(lp, 0, 1);
+      var el = s.el, st = el.style;
+      var tx = lerp(s.sourceDelta.x + s.start.translateX, s.targetDelta.x + s.end.translateX, lp);
+      var ty = lerp(s.sourceDelta.y + s.start.translateY, s.targetDelta.y + s.end.translateY, lp);
+      var sx = lerp(s.start.scaleX, s.end.scaleX, lp);
+      var sy = lerp(s.start.scaleY, s.end.scaleY, lp);
+      var rz = lerp(s.start.rotateZ, s.end.rotateZ, lp);
+      var opacity = lerp(s.start.opacity, s.end.opacity, lp);
+      if (c.strategy === 'overlay') {
+        animateOverlay(s, lp, opacity, rz, lerp(s.start.translateX, s.end.translateX, lp), lerp(s.start.translateY, s.end.translateY, lp), sx, sy);
+        return;
+      }
+      var hasWidthTrack = e.inst.tracks.some(function (t) { return t.channel === 'width'; });
+      var hasHeightTrack = e.inst.tracks.some(function (t) { return t.channel === 'height'; });
+      var width = lerp(s.sourceRect.width, s.targetRect.width, lp);
+      var height = lerp(s.sourceRect.height, s.targetRect.height, lp);
+      var isPositioned = s.computed.position === 'absolute' || s.computed.position === 'fixed';
+      if (!hasWidthTrack && isPositioned) tx -= (s.computed.left !== 'auto' ? 1 : s.computed.right !== 'auto' ? -1 : 0) * (width - s.originalRect.width) / 2;
+      if (!hasHeightTrack && isPositioned) ty -= (s.computed.top !== 'auto' ? 1 : s.computed.bottom !== 'auto' ? -1 : 0) * (height - s.originalRect.height) / 2;
+      setBaseTranslate(st, s.computed.translate, tx, ty);
+      if (s.computed.scale && s.computed.scale !== 'none') {
+        var baseScale = s.computed.scale.trim().split(/\s+/);
+        st.setProperty('scale', (parseFloat(baseScale[0]) * sx) + ' ' + (parseFloat(baseScale[1] || baseScale[0]) * sy));
+      } else st.setProperty('scale', sx + ' ' + sy);
+      var baseRotate = s.computed.rotate;
+      var baseAngle = baseRotate && baseRotate !== 'none' ? baseRotate.trim().split(/\s+/).pop() : '';
+      var baseDegrees = parseFloat(baseAngle) || 0;
+      if (/rad$/.test(baseAngle)) baseDegrees *= 180 / Math.PI;
+      if (/turn$/.test(baseAngle)) baseDegrees *= 360;
+      st.setProperty('rotate', (baseDegrees + rz) + 'deg');
+      if (!e.inst.tracks.some(function (t) { return t.channel === 'opacity'; })) {
+        var originalOpacity = parseFloat(s.computed.opacity);
+        st.setProperty('opacity', String((isNum(originalOpacity) ? originalOpacity : 1) * opacity));
+      }
+      if (!hasWidthTrack) {
+        st.setProperty('width', width + 'px');
+      }
+      if (!hasHeightTrack) {
+        st.setProperty('height', height + 'px');
+      }
+      st.setProperty('box-sizing', 'border-box');
+      st.setProperty('z-index', '1000');
+    });
+  }
+
   /* ---- entries */
   ctx.instances.forEach(function (inst) {
     var cfg = inst.scroll, scroller = scrollerFor(cfg);
-    var entry = { inst: inst, cfg: cfg, scroller: scroller, trigger: null, pin: null, start: 0, end: 1, phase: null, p: null, hold: null, pb: null, dist: 0, inView: false, error: null, stickyEl: null, stickySaved: null };
+    var entry = { inst: inst, cfg: cfg, scroller: scroller, trigger: null, pin: null, start: 0, end: 1, phase: null, p: null, hold: null, pb: null, dist: 0, inView: false, error: null, stickyEl: null, stickySaved: null, containerState: null, containerActive: false, containerWarning: false };
     entry.trigger = (inst.triggerElements && inst.triggerElements[0]) || inst.elements[0] || null;
     if (cfg.mode === 'trigger') {
       var node = { id: inst.id + ':trigger', parentId: null, offset: 0, speed: 1, loop: 0, yoyo: false, instances: [inst], children: [] };
@@ -206,6 +482,25 @@ DRIVERS.scroll = function (ctx) {
   /* ---- measurement and layout (the only place that reads layout) */
   function measureEntry(e, sc) {
     var tr = e.trigger ? sc.measure(e.trigger) : { top: 0, size: 0 };
+    var def = e.inst.def;
+    var ct = def && (!def.method || def.method === 'container') ? def.containerTransition : null;
+    if (ct && ct.enabled !== false && ct.autoRange && ct.source && ct.destination) {
+      var sourceNode = transitionNode(e, ct.source.container, 'source container');
+      var destinationNode = transitionNode(e, ct.destination.container, 'destination container');
+      if (e.error) return { start: 0, end: 1 };
+      if (destinationNode) {
+        var sourceTop = sourceNode ? sc.measure(sourceNode).top : tr.top;
+        var destinationTop = destinationNode ? sc.measure(destinationNode).top : tr.top;
+        var start = Math.max(0, sourceTop);
+        var end = Math.min(destinationTop, sc.max);
+        if (!(end > start)) {
+          end = Math.max(0, Math.min(end, sc.max));
+          start = Math.max(0, end - sc.view);
+          if (!(end > start)) { start = 0; end = 1; }
+        }
+        return { start: start, end: end };
+      }
+    }
     if (e.cfg.mode === 'horizontal' && e.trigger) {
       var track = e.inst.elements[0], viewW = e.pin ? e.pin.el.clientWidth || sc.view : sc.view;
       e.dist = Math.max(0, (track ? track.scrollWidth : 0) - viewW) + num(e.cfg.horizontal.extra, 0);
@@ -227,7 +522,16 @@ DRIVERS.scroll = function (ctx) {
       var sc;
       for (var k in scrollers) { sc = scrollers[k]; sc.read(); }
       // 1. back to natural layout
-      entries.forEach(function (e) { if (e.pin) e.pin.revert(); if (e.stickyEl) { e.stickyEl.style.removeProperty('position'); e.stickyEl.style.removeProperty('top'); if (e.stickySaved) { if (e.stickySaved[0]) e.stickyEl.style.setProperty('position', e.stickySaved[0]); if (e.stickySaved[1]) e.stickyEl.style.setProperty('top', e.stickySaved[1]); } } });
+      entries.forEach(function (e) {
+        if (e.pin) e.pin.revert();
+        if (e.containerState) e.containerState.states.forEach(function (s) {
+          restoreContainerEl(s);
+          if (s.clone && s.clone.parentNode) s.clone.parentNode.removeChild(s.clone);
+          s.clone = null;
+        });
+        e.containerActive = false;
+        if (e.stickyEl) { e.stickyEl.style.removeProperty('position'); e.stickyEl.style.removeProperty('top'); if (e.stickySaved) { if (e.stickySaved[0]) e.stickyEl.style.setProperty('position', e.stickySaved[0]); if (e.stickySaved[1]) e.stickyEl.style.setProperty('top', e.stickySaved[1]); } }
+      });
       ctx.renderer.rebase();                                                // measure the page as the author wrote it, not mid-animation
       // 2. document order
       var order = entries.filter(function (e) { return e.trigger; }).map(function (e) { return { e: e, top: e.scroller.measure(e.trigger).top }; });
@@ -235,6 +539,7 @@ DRIVERS.scroll = function (ctx) {
       // 3. measure, then pin; each pin reserves its spacer before the next entry is measured
       order.forEach(function (o) {
         var e = o.e, sc2 = e.scroller;
+        measureContainerTransition(e);
         if (e.cfg.mode === 'sticky') {
           e.stickyEl = e.inst.elements[0];
           if (e.stickyEl && !e.stickySaved) e.stickySaved = [e.stickyEl.style.getPropertyValue('position'), e.stickyEl.style.getPropertyValue('top')];
@@ -297,6 +602,7 @@ DRIVERS.scroll = function (ctx) {
       if (Math.abs(P - e.p) < 0.0005) e.p = P; else more = true;
     }
     var inst = e.inst, spread = inst.spreadFrac;
+    applyContainerTransition(e, e.p);
     ctx.applyInstance(inst, e.p === null ? null : function (i) { return spread > 0 ? clamp((e.p - inst.offsets[i] * spread) / (1 - spread), 0, 1) : e.p; });
     return more;
   }
@@ -380,6 +686,12 @@ DRIVERS.scroll = function (ctx) {
       entries.forEach(function (e) {
         if (e.pb) e.pb.destroy();
         if (e.pin) e.pin.revert();
+        if (e.containerState) e.containerState.states.forEach(function (s) {
+          restoreContainerEl(s);
+          if (s.clone && s.clone.parentNode) s.clone.parentNode.removeChild(s.clone);
+          s.clone = null;
+        });
+        e.containerActive = false;
         if (e.stickyEl) { e.stickyEl.style.removeProperty('position'); e.stickyEl.style.removeProperty('top'); if (e.stickySaved) { if (e.stickySaved[0]) e.stickyEl.style.setProperty('position', e.stickySaved[0]); if (e.stickySaved[1]) e.stickyEl.style.setProperty('top', e.stickySaved[1]); } }
       });
       task.remove();

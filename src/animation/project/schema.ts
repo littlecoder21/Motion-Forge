@@ -1,7 +1,7 @@
 // Versioned project schema: validation (sanitising, never throwing), migration, serialisation and default filling.
 import { SCHEMA_ID, SCHEMA_VERSION, type Animation, type Composition, type EasingSpec, type Keyframe, type Page, type Project, type ResponsiveOverride, type ScrollConfig, type Target, type Timeline, type Timing, type Track } from './types';
 import { CHANNEL_BY_ID, EASING_PRESETS, channelMeta, isVarChannel } from './channels';
-import { defaultScroll, defaultSettings, defaultTiming, defaultTimeline, uid } from './defaults';
+import { defaultContainerTransition, defaultScroll, defaultSettings, defaultTiming, defaultTimeline, uid } from './defaults';
 
 export type Issue = { level: 'error' | 'warning'; path: string; message: string };
 export type ValidationResult = { project: Project; issues: Issue[] };
@@ -114,6 +114,50 @@ function sanitizeScroll(raw: unknown, base: ScrollConfig): ScrollConfig {
     refresh: { resize: bool(isObj(r.refresh) ? r.refresh.resize : undefined, true), fonts: bool(isObj(r.refresh) ? r.refresh.fonts : undefined, true), images: bool(isObj(r.refresh) ? r.refresh.images : undefined, true), mutations: bool(isObj(r.refresh) ? r.refresh.mutations : undefined, false) },
   };
 }
+function sanitizeContainerTransition(raw: unknown, issues: Issue[], path: string) {
+  const base = defaultContainerTransition();
+  if (!isObj(raw)) return undefined;
+  const source = isObj(raw.source) ? raw.source : {};
+  const destination = isObj(raw.destination) ? raw.destination : {};
+  const transform = (v: unknown, fallback: typeof base.startTransform) => {
+    const r = isObj(v) ? v : {};
+    return {
+      translateX: num(r.translateX, fallback.translateX, -100000, 100000),
+      translateY: num(r.translateY, fallback.translateY, -100000, 100000),
+      scaleX: num(r.scaleX, fallback.scaleX, 0.0001, 10000),
+      scaleY: num(r.scaleY, fallback.scaleY, 0.0001, 10000),
+      rotateZ: num(r.rotateZ, fallback.rotateZ, -360000, 360000),
+      opacity: num(r.opacity, fallback.opacity, 0, 1),
+    };
+  };
+  const alignment = (v: unknown, fallback: 'start' | 'center' | 'end') => oneOf(v, ['start', 'center', 'end'] as const, fallback);
+  const strategy = oneOf(raw.strategy, ['flip', 'overlay'] as const, base.strategy);
+  if (raw.strategy === 'reparent') issues.push({ level: 'warning', path: `${path}.strategy`, message: 'Reparent is not supported; using FLIP instead' });
+  return {
+    enabled: bool(raw.enabled, base.enabled),
+    strategy,
+    source: {
+      container: typeof source.container === 'string' && source.container.trim() ? source.container.trim() : null,
+      alignment: alignment(source.alignment, base.source.alignment),
+      offsetX: num(source.offsetX, base.source.offsetX, -100000, 100000),
+      offsetY: num(source.offsetY, base.source.offsetY, -100000, 100000),
+      width: typeof source.width === 'number' && Number.isFinite(source.width) ? num(source.width, 0, 0, 100000) : null,
+      height: typeof source.height === 'number' && Number.isFinite(source.height) ? num(source.height, 0, 0, 100000) : null,
+    },
+    destination: {
+      container: typeof destination.container === 'string' && destination.container.trim() ? destination.container.trim() : null,
+      alignment: alignment(destination.alignment, base.destination.alignment),
+      offsetX: num(destination.offsetX, base.destination.offsetX, -100000, 100000),
+      offsetY: num(destination.offsetY, base.destination.offsetY, -100000, 100000),
+      width: typeof destination.width === 'number' && Number.isFinite(destination.width) ? num(destination.width, 0, 0, 100000) : null,
+      height: typeof destination.height === 'number' && Number.isFinite(destination.height) ? num(destination.height, 0, 0, 100000) : null,
+    },
+    startTransform: transform(raw.startTransform, base.startTransform),
+    endTransform: transform(raw.endTransform, base.endTransform),
+    preserveAspectRatio: bool(raw.preserveAspectRatio, base.preserveAspectRatio),
+    autoRange: bool(raw.autoRange, base.autoRange),
+  };
+}
 function sanitizeOverride(raw: unknown, driver: Animation['driver'], issues: Issue[], path: string, used: Set<string>): ResponsiveOverride | undefined {
   if (!isObj(raw)) return undefined;
   const o: ResponsiveOverride = {};
@@ -145,6 +189,15 @@ function sanitizeAnimation(raw: unknown, i: number, issues: Issue[], usedIds: Se
     stagger: null, text: null, priority: Math.round(num(raw.priority, 0, -1000, 1000)), composition: oneOf(raw.composition, COMPOSITIONS, 'replace'), weight: num(raw.weight, 1, 0, 1),
     reducedMotion: oneOf(raw.reducedMotion, REDUCED, ''), responsive: {},
   };
+  if (raw.method !== undefined) {
+    if (raw.method === 'container' || raw.method === 'keyframes') a.method = raw.method;
+    else {
+      a.method = 'keyframes';
+      issues.push({ level: 'warning', path: `${path}.method`, message: `Animation method "${String(raw.method)}" is not supported; using keyframes` });
+    }
+  }
+  const containerTransition = sanitizeContainerTransition(raw.containerTransition, issues, `${path}.containerTransition`) ?? (a.method === 'container' ? defaultContainerTransition() : undefined);
+  if (containerTransition) a.containerTransition = containerTransition;
   if (driver === 'scroll') a.scroll = sanitizeScroll(raw.scroll, defaultScroll('scrub'));
   if (isObj(raw.stagger)) {
     const s = raw.stagger, from = typeof s.from === 'number' ? Math.max(0, Math.round(s.from)) : oneOf(s.from, ['start', 'end', 'center', 'edges', 'random', 'custom'] as const, 'start');
@@ -161,7 +214,9 @@ function sanitizeAnimation(raw: unknown, i: number, issues: Issue[], usedIds: Se
     if (t) a.responsive.tablet = t; if (m) a.responsive.mobile = m;
   }
   if (isObj(raw.ui)) { const u: NonNullable<Animation['ui']> = {}; if (raw.ui.locked === true) u.locked = true; if (raw.ui.hidden === true) u.hidden = true; if (raw.ui.collapsed === true) u.collapsed = true; if (typeof raw.ui.color === 'string') u.color = raw.ui.color.slice(0, 24); if (Object.keys(u).length) a.ui = u; }
-  if (!a.tracks.length && driver === 'scroll' && a.scroll?.mode !== 'horizontal') issues.push({ level: 'warning', path, message: 'This animation has no keyframes yet' });
+  if (!a.tracks.length && driver === 'scroll' && a.scroll?.mode !== 'horizontal' && a.method !== 'container' && !a.containerTransition?.enabled) {
+    issues.push({ level: 'warning', path, message: 'This animation has no keyframes yet' });
+  }
   return a;
 }
 
@@ -270,7 +325,7 @@ export function parseProject(input: string | unknown): { ok: true; project: Proj
 }
 
 const TARGET_KEYS = ['id', 'name', 'kind', 'selector', 'members', 'parentId', 'hidden', 'locked'];
-const ANIM_KEYS = ['id', 'name', 'targetId', 'driver', 'enabled', 'timelineId', 'tracks', 'timing', 'scroll', 'stagger', 'text', 'priority', 'composition', 'weight', 'reducedMotion', 'responsive', 'ui'];
+const ANIM_KEYS = ['id', 'name', 'targetId', 'driver', 'enabled', 'timelineId', 'method', 'containerTransition', 'tracks', 'timing', 'scroll', 'stagger', 'text', 'priority', 'composition', 'weight', 'reducedMotion', 'responsive', 'ui'];
 const ordered = <T extends object>(o: T, keys: string[]): T => { const src = o as Record<string, unknown>; const out: Record<string, unknown> = {}; keys.forEach((k) => { if (k in src) out[k] = src[k]; }); Object.keys(src).forEach((k) => { if (!(k in out)) out[k] = src[k]; }); return out as T; };
 
 /** Stable, readable JSON: fixed key order at every level that matters, two-space indentation. */
