@@ -13,12 +13,16 @@ export type KeyframeRef = { animId: string; property: string; kfId: string };
 export type Selection = { targetId: string | null; animationId: string | null; kf: KeyframeRef | null };
 export type Viewport = 'fit' | 'desktop' | 'tablet' | 'mobile';
 
+/**
+ * The general-purpose demo project is the default experience. The image-between-sections starter is just one template
+ * (see `loadStarter`), so it is never forced on anyone who opens the studio.
+ */
 function load(): Project {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     if (raw) { const r = parseProject(raw); if (r.ok) return r.project; }
-  } catch { /* storage blocked: start from the starter project */ }
-  return starterProject();
+  } catch { /* storage blocked: start from the demo project */ }
+  return sampleProject();
 }
 
 /** All editor state for the Animation Studio. The project is plain data; every change goes through `commit`. */

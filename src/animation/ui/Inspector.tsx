@@ -245,7 +245,7 @@ function ContainerTransitionSection({ a, studio, upd }: { a: Animation; studio: 
   return (
     <Section title="Container transition" defaultOpen badge={ct.strategy.toUpperCase()}>
       <Note>Geometry is measured from the live page and recalculated on resize. The FLIP method keeps the original DOM element.</Note>
-      <Row label="Strategy" hint="FLIP moves the original element with transforms. Overlay animates a temporary visual copy."><Select value={ct.strategy} onChange={(strategy) => set({ ...ct, strategy })} options={[{ value: 'flip', label: 'FLIP / transform' }, { value: 'overlay', label: 'Overlay / shared element' }]} /></Row>
+      <Row label="Strategy" hint="Automatic uses the lightest method that cannot be clipped or covered."><Select value={ct.strategy} onChange={(strategy) => set({ ...ct, strategy })} options={[{ value: 'auto', label: 'Automatic (recommended)' }, { value: 'flip', label: 'FLIP / transform' }, { value: 'overlay', label: 'Overlay / flight layer' }, { value: 'reparent', label: 'Reparent (moves the real element)' }]} /></Row>
       <Row label="Source container"><Text mono value={ct.source.container ?? ''} placeholder=".source-section" onChange={(container) => set({ ...ct, source: { ...ct.source, container: container.trim() || null } })} /></Row>
       <Row label="Source alignment"><Select value={ct.source.alignment} onChange={(alignment) => set({ ...ct, source: { ...ct.source, alignment } })} options={[{ value: 'start', label: 'Start' }, { value: 'center', label: 'Center' }, { value: 'end', label: 'End' }]} /></Row>
       <Row label="Source offset X"><Num value={ct.source.offsetX} unit="px" onChange={(offsetX) => set({ ...ct, source: { ...ct.source, offsetX } })} /></Row>
@@ -277,7 +277,10 @@ function ContainerTransitionSection({ a, studio, upd }: { a: Animation; studio: 
       </div>
       <Row label="Preserve ratio"><Toggle value={ct.preserveAspectRatio} onChange={(preserveAspectRatio) => set({ ...ct, preserveAspectRatio })} label="Preserve aspect ratio" /></Row>
       <Row label="Scroll range"><Toggle value={ct.autoRange} onChange={(autoRange) => set({ ...ct, autoRange })} label="Estimate source-to-destination range" /></Row>
-      {ct.strategy === 'overlay' && <Note>Overlay keeps the original DOM untouched and hides it only while the temporary visual travels.</Note>}
+      {ct.strategy === 'auto' && <Note>Automatic moves the real element in place when nothing can clip or cover it, and switches to the flight layer when a parent has overflow hidden, a stacking context, or sticky or fixed positioning.</Note>}
+      {ct.strategy === 'flip' && <Note>FLIP moves the real element in place. If a parent would clip or cover it, the runtime uses the flight layer instead and reports why.</Note>}
+      {ct.strategy === 'overlay' && <Note>Overlay keeps the original DOM untouched. A visual copy travels in a layer above the page, so nothing can clip it; the original is hidden only while the copy travels.</Note>}
+      {ct.strategy === 'reparent' && <Note tone="warn">Reparent flies a copy, then moves the real element into the destination when the journey ends (and back when you scroll up). It sits where the destination's own CSS puts it, so the destination alignment and size settings are ignored. Avoid it for videos and iframes: moving them restarts playback.</Note>}
     </Section>
   );
 }

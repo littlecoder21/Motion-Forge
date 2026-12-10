@@ -92,7 +92,7 @@ test('schema: container transitions are filled, sanitised and exportable', () =>
   assert.ok(serialized.indexOf('"method"') < serialized.indexOf('"containerTransition"'));
   assert.ok(serialized.indexOf('"containerTransition"') < serialized.indexOf('"tracks"'));
 });
-test('schema: unsupported animation methods and reparent strategy fall back with warnings', () => {
+test('schema: unsupported animation methods fall back while reparent strategy is preserved', () => {
   const r = validateProject({
     targets: [{ id: 'a', name: 'Image', kind: 'element', selector: '.product-image' }],
     animations: [{ id: 'legacy', targetId: 'a', driver: 'scroll', method: 'path', containerTransition: {
@@ -100,9 +100,9 @@ test('schema: unsupported animation methods and reparent strategy fall back with
     }, tracks: [] }],
   });
   assert.equal(r.project.animations[0].method, 'keyframes');
-  assert.equal(r.project.animations[0].containerTransition.strategy, 'flip');
+  assert.equal(r.project.animations[0].containerTransition.strategy, 'reparent');
   assert.ok(r.issues.some((issue) => /method.*not supported/.test(issue.message)));
-  assert.ok(r.issues.some((issue) => /Reparent is not supported/.test(issue.message)));
+  assert.ok(!r.issues.some((issue) => /Reparent is not supported/.test(issue.message)));
 });
 
 /* ---------------------------------------------------------------- ops */

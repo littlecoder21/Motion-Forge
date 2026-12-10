@@ -55,9 +55,18 @@ export type ScrollConfig = {
 
 export type AnimationMethod = 'keyframes' | 'container';
 export type ContainerAlignment = 'start' | 'center' | 'end';
+/**
+ * How the element travels between containers.
+ * - `auto`: in place (flip) when nothing can clip or cover it, otherwise through the overlay.
+ * - `flip`: the real element moves in place. An ancestor with overflow:hidden or a stacking context would hide it, so the runtime
+ *   falls back to the overlay in that case.
+ * - `overlay`: a snapshot travels in a layer above the page; the real element never leaves its place.
+ * - `reparent`: like overlay, and the real element is moved into the destination container when the journey ends.
+ */
+export type ContainerStrategy = 'auto' | 'flip' | 'overlay' | 'reparent';
 export type ContainerTransitionConfig = {
   enabled: boolean;
-  strategy: 'flip' | 'overlay';
+  strategy: ContainerStrategy;
   source: {
     container: string | null; alignment: ContainerAlignment; offsetX: number; offsetY: number;
     width: number | null; height: number | null;

@@ -19,6 +19,7 @@ const REDUCED = ['', 'disable', 'instant', 'simplify', 'ignore'] as const;
 const SCROLL_MODES = ['trigger', 'scrub', 'progress', 'sticky', 'pin', 'horizontal'] as const;
 const ACTIONS = ['none', 'play', 'pause', 'resume', 'reverse', 'restart', 'reset', 'complete'] as const;
 const TARGET_KINDS = ['page', 'section', 'element', 'group', 'selector', 'children', 'component'] as const;
+const CONTAINER_STRATEGIES = ['auto', 'flip', 'overlay', 'reparent'] as const;
 const COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|transparent|black|white|red|green|blue|yellow|orange|purple|gray|grey)$/i;
 const PRESET_SET = new Set<string>(EASING_PRESETS);
 
@@ -131,8 +132,8 @@ function sanitizeContainerTransition(raw: unknown, issues: Issue[], path: string
     };
   };
   const alignment = (v: unknown, fallback: 'start' | 'center' | 'end') => oneOf(v, ['start', 'center', 'end'] as const, fallback);
-  const strategy = oneOf(raw.strategy, ['flip', 'overlay'] as const, base.strategy);
-  if (raw.strategy === 'reparent') issues.push({ level: 'warning', path: `${path}.strategy`, message: 'Reparent is not supported; using FLIP instead' });
+  const strategy = oneOf(raw.strategy, CONTAINER_STRATEGIES, base.strategy);
+  if (raw.strategy !== undefined && raw.strategy !== strategy) issues.push({ level: 'warning', path: `${path}.strategy`, message: `Unknown movement strategy "${String(raw.strategy)}"; using "${strategy}"` });
   return {
     enabled: bool(raw.enabled, base.enabled),
     strategy,
