@@ -24,29 +24,38 @@ await ready();
 const frame = page.frameLocator('iframe[title="Animation preview"]');
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('motionforge.animation.project.v1') || 'null'));
 const settle = (ms = 650) => page.waitForTimeout(ms);
-const node = (name) => page.locator('.ams-node', { hasText: name }).first();
+const node = (name) => page.locator('.ams-sl-main', { hasText: name }).first();
+const animation = (name) => page.locator('.ams-sl-anim', { hasText: name }).first();
 
-await check('starts with the two-section image transition project', async () => {
+await check('starts with the general-purpose demo project', async () => {
   await settle(400);
-  assert.equal(await page.locator('.ams-node.anim').count(), 1);
+  const p = await stored();
+  assert.equal(p.name, 'Atlas Coffee demo');
+  assert.ok(p.animations.some((a) => a.name === 'Headline words rise'));
   assert.match(await page.locator('.ams-bp').textContent(), /desktop/);
-  assert.ok(await frame.locator('#section-1').count());
-  assert.ok(await frame.locator('#section-2').count());
-  assert.ok(await frame.locator('#feature-image').count());
-  assert.equal(await frame.locator('section').count(), 2);
-  assert.equal((await stored()).animations[0].method, 'container');
+  assert.ok(await frame.locator('#hero h1').count());
+  assert.ok(await frame.locator('#features').count());
+  assert.equal(await frame.locator('#feature-image').count(), 0);
   const st = await page.evaluate(() => document.querySelector('.ams-tl-readout').textContent); assert.match(st, /\d+\.\d\ds of/);
 });
 
 await check('the starter animates one image between its two sections on scroll', async () => {
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Load starter' }).click();
+  await settle(1200);
+  assert.equal((await stored()).name, 'Two-section image transition');
+  await page.getByRole('button', { name: 'Selection', exact: true }).click();
   const image = frame.locator('#feature-image');
   await frame.locator('body').evaluate(() => window.scrollTo(0, 0)); await settle(450);
   const start = await image.boundingBox();
   await frame.locator('body').evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await settle(450);
-  const end = await image.boundingBox();
+  const traveler = frame.locator('[data-mf-transition-overlay]');
+  assert.equal(await traveler.count(), 1, 'a single overlay represents the element while it crosses clipped sections');
+  const end = await traveler.boundingBox();
   assert.ok(Math.abs(start.x - end.x) + Math.abs(start.y - end.y) > 80, `image moves from ${JSON.stringify(start)} to ${JSON.stringify(end)}`);
   const result = await frame.locator('body').evaluate(() => {
-    const r = document.querySelector('#feature-image').getBoundingClientRect();
+    const r = document.querySelector('[data-mf-transition-overlay]').getBoundingClientRect();
     const d = document.querySelector('#destination-slot').getBoundingClientRect();
     return Math.hypot((r.left + r.width / 2) - (d.left + d.width / 2), (r.top + r.height / 2) - (d.top + d.height / 2));
   });
@@ -79,7 +88,7 @@ await check('selecting a target shows its selector and match count, and outlines
 });
 
 await check('selecting an animation opens its properties and the timeline row', async () => {
-  await node('Headline words rise').click();
+  await animation('Headline words rise').click();
   assert.ok(await page.locator('.ams-inspector .ams-prop').count() >= 1);
   assert.ok(await page.locator('.ams-tl-label.prop').count() >= 1, 'timeline row expanded');
   assert.equal(await page.locator('.ams-inspector').getByText('Split', { exact: true }).count() >= 1, true);
@@ -101,7 +110,8 @@ await check('undo and redo walk back through edits', async () => {
 
 await check('adding a preset animation to a target', async () => {
   const before = (await stored()).animations.length;
-  await node('Subhead').hover(); await node('Subhead').locator('[aria-label^="Animate"]').click();
+  await node('Subhead').click();
+  await page.getByRole('button', { name: 'Animate', exact: true }).click();
   await page.getByRole('menuitem', { name: /Blur in/ }).click(); await settle(700);
   const p = await stored(); assert.equal(p.animations.length, before + 1);
   const a = p.animations.at(-1); assert.equal(a.name, 'Blur in'); assert.deepEqual(a.tracks.map((t) => t.property), ['blur', 'opacity']);
@@ -154,19 +164,30 @@ await check('mobile scene drawer toggles from the hamburger and the inspector re
   await page.setViewportSize({ width: 390, height: 844 });
   const scene = page.locator('.ams-scene'), inspector = page.locator('.ams-inspector');
   const stage = page.locator('.ams-stage');
-  const sceneToggle = page.getByRole('button', { name: 'Open scene layers' });
+  const toolbar = page.getByRole('toolbar', { name: 'Animation studio' });
+  const sceneToggle = toolbar.getByRole('button', { name: 'Open scene layers' });
+  await page.getByRole('button', { name: 'Open Layers drawer' }).waitFor();
   const inspectorGrip = page.getByRole('separator', { name: /Resize inspector panel/i });
   await sceneToggle.waitFor();
   await inspectorGrip.waitFor();
   await sceneToggle.click();
-  assert.equal(await page.getByRole('toolbar', { name: 'Animation studio' }).getByRole('button', { name: 'Close scene layers' }).getAttribute('aria-expanded'), 'true');
+  await page.waitForFunction(() => {
+    const scene = document.querySelector('.ams-scene.mobile-drawer.open');
+    return !!scene && scene.getBoundingClientRect().x >= -1;
+  });
+  assert.equal(await toolbar.getByRole('button', { name: 'Close scene layers' }).getAttribute('aria-expanded'), 'true');
   const drawer = await scene.boundingBox();
-  assert.ok(drawer && drawer.x === 0 && drawer.width <= 340 && drawer.height >= 800, `scene opens as a left drawer (${JSON.stringify(drawer)})`);
+  const toolbarBox = await page.locator('.ams-toolbar').boundingBox();
+  assert.ok(drawer && toolbarBox && Math.abs(drawer.x) < 1 && drawer.width <= 360 && Math.abs(drawer.y - toolbarBox.y - toolbarBox.height) < 1 && drawer.height >= 600, `scene opens below the toolbar as a left drawer (${JSON.stringify(drawer)})`);
   await page.locator('.ams-scene-backdrop').click({ position: { x: 370, y: 430 } });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ams-scene.mobile-drawer')).visibility === 'hidden');
   assert.equal(await scene.isVisible(), false, 'backdrop collapses the drawer');
-  await page.getByRole('button', { name: 'Open scene layers' }).click();
+  await toolbar.getByRole('button', { name: 'Open scene layers' }).click();
   await node('Headline').click();
-  assert.equal(await scene.isVisible(), false, 'choosing a scene item closes the drawer');
+  assert.equal(await scene.isVisible(), true, 'selecting a layer leaves its actions available in the drawer');
+  await scene.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ams-scene.mobile-drawer')).visibility === 'hidden');
+  assert.equal(await scene.isVisible(), false, 'Edit closes the drawer');
   const drag = async (grip, dy) => {
     await grip.scrollIntoViewIfNeeded();
     const box = await grip.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -183,6 +204,7 @@ await check('mobile scene drawer toggles from the hamburger and the inspector re
   assert.ok((await inspector.boundingBox()).height < inspectorBefore - 35, 'inspector panel shrinks when its upper grip is dragged down');
   assert.ok((await stage.boundingBox()).height > stageBefore + 35, 'preview grows as the inspector shrinks');
   await page.setViewportSize({ width: 1500, height: 900 });
+  await settle(350);
 });
 
 await check('reduced-motion preview reaches the runtime', async () => {

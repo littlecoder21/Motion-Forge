@@ -157,7 +157,7 @@ export default function AnimationStudio({ onBack }: { onBack?: () => void }) {
       {layout.compact && (
         <>
           <div className={`ams-edge-zone${sceneOpen ? ' off' : ''}`} aria-hidden="true" />
-          <button type="button" className={`ams-scene-tab${sceneOpen ? ' hide' : ''}${tabPulse ? ' pulse' : ''}`} aria-label="Open scene layers" aria-expanded={sceneOpen} aria-controls="ams-scene-panel" tabIndex={sceneOpen ? -1 : 0} onClick={() => setSceneOpen(true)}>
+          <button type="button" className={`ams-scene-tab${sceneOpen ? ' hide' : ''}${tabPulse ? ' pulse' : ''}`} aria-label="Open Layers drawer" aria-expanded={sceneOpen} aria-controls="ams-scene-panel" tabIndex={sceneOpen ? -1 : 0} onClick={() => setSceneOpen(true)}>
             <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             <span>Layers</span><b>{layerCount}</b>
           </button>
